@@ -4,10 +4,9 @@ Tableau de bord d'apprentissage du japonais, sur une seule page :
 
 - **WaniKani** : reviews maintenant et d'ici le coucher (heure par heure), leçons, sessions de radicaux / kanji
   à ne pas rater pour le level up (avec l'heure limite), temps sur le niveau, level up estimé.
-  Le calcul vient de `wanikani-planner.html` (servi aussi tel quel : lien « Planning détaillé »).
 - **Bunpro** : reviews dues, leçons restantes du jour (objectif de tes decks), reviews qui arrivent avant le coucher et à quelle heure.
 - **KanjiKeiko** : kanji à réviser aujourd'hui, à apprendre (objectif du jour), révisions des 7 prochains jours.
-- **Lecture (tadoku)** : lien vers tadoku.app, bouton « J'ai lu en japonais aujourd'hui » (avec une note), série, record, calendrier.
+- **Lecture (tadoku)** : lien vers les livres gratuits de tadoku.org, bouton « J'ai lu » (avec une note), série, record, calendrier.
 
 Serveur Node sans dépendance, connexion avec Google, comme kanji-keiko.
 
@@ -81,8 +80,7 @@ src/
   google.js session.js http.js config.js   repris de kanji-keiko
 public/
   index.html css/app.css
-  js/wanikani-core.js  moteur du planner (copie du bloc CORE de wanikani-planner.html)
+  js/wanikani-core.js  moteur de calcul : projection du level up et marges des reviews
   js/wanikani.js bunpro.js kanjikeiko.js tadoku.js   une carte chacun
   js/main.js           connexion, réglages, actualisation (toutes les 5 min)
-  wanikani-planner.html  le planner détaillé, prérempli depuis le tableau de bord
 ```

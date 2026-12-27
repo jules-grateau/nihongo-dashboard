@@ -1,6 +1,6 @@
 // Carte Lecture (tadoku) : « j'ai lu en japonais aujourd'hui », série et calendrier.
 // Un jour va de 4 h à 4 h (comme KanjiKeiko) : lire à 1 h du matin compte pour la veille.
-const TADOKU_URL = "https://tadoku.app/";
+const TADOKU_URL = "https://tadoku.org/japanese/en/free-books-en/";   // livres gratuits gradués
 const READ_WEEKS = 16;
 
 function readStreak(reads) {

@@ -38,29 +38,28 @@ async function onGoogleCredential(response) {
 }
 
 // ---------- Cartes ----------
-// Les cartes sont réécrites à chaque actualisation : on rouvre les « Détails » que tu avais ouverts.
-const openMore = new Set(JSON.parse(localStorage.getItem("open_more") || "[]"));
+// « Détails » : un seul panneau ouvert à la fois ; un clic ailleurs ou Échap le referme.
+// Les cartes sont réécrites à chaque actualisation : on rouvre celui qui était ouvert.
+let openMore = null;   // id de la carte dont les détails sont ouverts
 function setCard(id, html) {
   $(id).innerHTML = html;
   const d = $(id).querySelector("details.more");
-  if (d && openMore.has(id)) d.open = true;
+  if (d && openMore === id) d.open = true;
 }
+const closeMore = except => document.querySelectorAll("details.more[open]").forEach(d => { if (d !== except) d.open = false; });
 document.addEventListener("toggle", e => {
   if (!e.target.matches || !e.target.matches("details.more")) return;
   const id = e.target.parentElement.id;
-  e.target.open ? openMore.add(id) : openMore.delete(id);
-  try { localStorage.setItem("open_more", JSON.stringify([...openMore])); } catch (err) {}
+  if (e.target.open) { openMore = id; closeMore(e.target); }
+  else if (openMore === id) openMore = null;
 }, true);
+document.addEventListener("click", e => { if (!e.target.closest("details.more")) closeMore(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeMore(); });
 const loading = '<p class="muted">Chargement…</p>';
 const failed = e => `<div class="warn">${esc(e.message)}</div>`;
 
-// Le planner détaillé (wanikani-planner.html) lit ces clés : on les tient à jour pour qu'il s'ouvre déjà rempli.
-function syncPlannerKeys(s) {
-  try {
-    localStorage.setItem("wk_token", s.wk); localStorage.setItem("wk_start", s.wake);
-    localStorage.setItem("wk_end", s.bed); localStorage.setItem("wk_perday", s.perDay);
-  } catch (e) {}
-}
+// L'ancien planner (retiré) gardait la clé WaniKani dans le navigateur : on efface cette copie.
+try { ["wk_token", "wk_start", "wk_end", "wk_perday"].forEach(k => localStorage.removeItem(k)); } catch (e) {}
 
 async function loadWaniKani() {
   const s = state.settings;
@@ -85,7 +84,6 @@ async function refresh(force) {
   showScreen("app");
   $("who").textContent = state.me.name || state.me.email;
   $("today").textContent = new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
-  syncPlannerKeys(state.settings);
   renderLocal();
   $("updated").textContent = "Actualisé à " + fmtH(Date.now());
   await Promise.all([loadWaniKani(), loadBunpro(force)]);

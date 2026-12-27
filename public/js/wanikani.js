@@ -13,7 +13,7 @@ async function wkApi(path, token) {
   return out;
 }
 
-// Même chargement que wanikani-planner.html.
+// Chargement des données du niveau en cours et des reviews à venir.
 async function wkLoad(token) {
   const now = Date.now();
   const user = await wkApi("user", token);
@@ -150,6 +150,5 @@ function renderWaniKani(W) {
   else d += `<ul class="sessions">${W.sessions.map(s =>
     `<li class="${s.awake || s.isNow ? "" : "night"}"><span class="when">${wkWhen(s)}${wkLimit(s)}</span>${wkSessionBadge(s.hours)}<span class="muted">${wkWhat(s)}${s.awake || s.isNow ? "" : " · 😴 pendant ta nuit"}</span></li>`).join("")}</ul>`;
   if (tight.length) d += `<p class="muted small">L'heure limite garantit que le passage Guru ne recule pas, et qu'une erreur peut encore être rattrapée dans la journée.</p>`;
-  d += `<div class="links"><a href="wanikani-planner.html">Planning détaillé sur 48 h →</a></div>`;
   return h + more(d);
 }

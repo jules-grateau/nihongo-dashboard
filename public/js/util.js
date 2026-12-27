@@ -75,8 +75,8 @@ function barChart(bars, cls, opts = {}) {
 // Chiffres clés en haut de carte : [{ label, value, sub? }].
 const kpis = items => `<div class="kpis">${items.map(k =>
   `<div class="kpi"><span>${k.label}</span><b>${k.value}</b>${k.sub ? `<small>${k.sub}</small>` : ""}</div>`).join("")}</div>`;
-// Le reste de la carte, replié (main.js se souvient des blocs ouverts).
-const more = (html, label = "Détails") => `<details class="more"><summary>${label}</summary>${html}</details>`;
+// Le reste de la carte, replié. Sur PC, il s'ouvre en panneau par-dessus les cartes du dessous (la carte garde sa hauteur).
+const more = (html, label = "Détails") => `<details class="more"><summary>${label}</summary><div class="more-body">${html}</div></details>`;
 // Lien « Ouvrir ↗ » dans le titre de la carte.
 const openLink = (url, text = "Ouvrir ↗") => `<a class="open" href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
 

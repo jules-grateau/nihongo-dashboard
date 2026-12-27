@@ -1,4 +1,4 @@
-// Moteur de calcul repris tel quel de wanikani-planner.html (bloc CORE) : projection du level up et marges des reviews.
+// Moteur de calcul (repris de l'ancien planner WaniKani) : projection du level up et marges des reviews.
 // Si tu modifies l'un, recopie dans l'autre.
 // CORE START
 const H = 3600000;

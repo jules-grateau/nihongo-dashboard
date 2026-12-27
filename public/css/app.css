@@ -24,7 +24,7 @@ h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 14px 0 6px;
 h3 small { text-transform: none; font-weight: 400; }
 code { font-size: .9em; }
 
-main { max-width: 1500px; margin: 0 auto; padding: 14px 16px 32px; }
+main { max-width: 1240px; margin: 0 auto; padding: 14px 16px 32px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 header button { padding: 6px 12px; }
 .actions { display: flex; gap: 8px; }
@@ -33,10 +33,14 @@ button.ghost { background: transparent; color: var(--ink); border: 1px solid var
 button:disabled { opacity: .5; }
 input { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; }
 
-/* Quatre cartes côte à côte sur un écran large : toute la journée sans faire défiler. */
-.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
-@media (max-width: 1180px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+/* Deux cartes par ligne, toutes de la même hauteur (une colonne sur téléphone). Dans une carte, l'espace en trop
+   se met au-dessus de l'histogramme : graphiques et « Détails » s'alignent en bas d'une carte à l'autre. */
+.grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 12px; }
+@media (max-width: 700px) { .grid { grid-template-columns: 1fr; grid-auto-rows: auto; } }
+.card { display: flex; flex-direction: column; }
+.card > div { flex: 1; display: flex; flex-direction: column; }
+.card .bars.compact { margin-top: auto; }
+.card .kpis + details.more { margin-top: auto; }
 .card { position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-width: 0; }
 .card a.open { position: absolute; top: 13px; right: 14px; font-size: 12px; color: var(--muted); text-decoration: none; }
 .card a.open:hover { color: var(--ink); text-decoration: underline; }
@@ -72,10 +76,20 @@ input { font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-r
 .kpi b { display: block; font-size: 26px; line-height: 1.15; font-weight: 650; font-variant-numeric: tabular-nums; }
 .line { font-size: 13px; margin: 8px 0 0; }
 
-/* « Détails » repliés en bas de carte. */
+/* « Détails » repliés en bas de carte ; sur PC, ouverts en panneau sous la carte, par-dessus les suivantes. */
 details.more { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 14px; }
 details.more > summary { font-size: 12px; }
-details.more[open] > summary { margin-bottom: 4px; }
+details.more[open] > summary { color: var(--ink); }
+.more-body { padding-top: 4px; }
+@media (min-width: 701px) {
+  .card:has(details.more[open]) { z-index: 5; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+  details.more[open] > .more-body {
+    position: absolute; left: -1px; right: -1px; top: calc(100% - 1px); z-index: 5;
+    max-height: 70vh; overflow: auto; padding: 4px 14px 14px;
+    background: var(--card); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px;
+    box-shadow: 0 12px 28px rgb(0 0 0 / .35);
+  }
+}
 
 /* Histogramme : barres fines, bout arrondi, nombre au-dessus, axe discret. */
 .bars { display: flex; align-items: stretch; gap: 2px; height: 130px; }
