@@ -73,12 +73,15 @@
     </label>
     <details class="small">
       <summary>Comment récupérer le jeton Bunpro ?</summary>
-      <p>Bunpro n'a plus d'API officielle : on passe par celle de son site, avec le jeton de ta session.</p>
+      <p>Bunpro n'a plus d'API officielle : on passe par celle de son site, avec le jeton de ta session.
+        <b>Ce n'est pas la clé API des réglages Bunpro</b> : elle servait à l'ancienne API, qui n'existe plus.</p>
       <ol>
         <li>Connecte-toi sur bunpro.jp dans ton navigateur.</li>
         <li>Ouvre les outils de développement (F12) → onglet <i>Application</i> (Chrome) ou <i>Stockage</i> (Firefox) → <i>Cookies</i> → <code>https://bunpro.jp</code>.</li>
         <li>Copie la valeur du cookie <code>frontend_api_token</code> et colle-la ici.</li>
       </ol>
+      <p>Autre moyen : onglet <i>Réseau</i>, recharge la page, clique sur une requête vers <code>api.bunpro.jp</code> et copie ce qui suit
+        <code>Authorization: Token token=</code> dans ses en-têtes.</p>
       <p>Il expire environ toutes les deux semaines : la carte Bunpro te le dira, il suffira de le recopier.</p>
     </details>
     <p id="set-msg" class="err small"></p>
