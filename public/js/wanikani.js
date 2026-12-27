@@ -115,36 +115,41 @@ function wkSessionBadge(h) {
     : badge("green", "🟢 Souple");
 }
 
+// Heure d'une session : « Maintenant », « 21h », « 9h demain ».
+const wkWhen = s => s.isNow ? "Maintenant" : fmtH(s.t) + (fmtDay(s.t) === "aujourd'hui" ? "" : " " + fmtDay(s.t));
+const wkWhat = s => [s.nR && plural(s.nR, "radical", "radicaux"), s.nK && plural(s.nK, "kanji", "kanji")].filter(Boolean).join(" + ");
+const wkLimit = s => s.deadline == null ? "" : ` → avant <b>${fmtH(s.deadline)}</b>${fmtDay(s.deadline) !== fmtDay(s.t) ? " " + fmtDay(s.deadline) : ""}`;
+
 function renderWaniKani(W) {
   const LU = W.LU;
   const luOk = LU.time && LU.time < Infinity;
-  let h = "";
+  const coming = W.win.asleep ? W.hours.reduce((n, x) => n + x.n, 0) : W.untilBed;
+  let h = openLink("https://www.wanikani.com/");
   if (W.vacation) h += `<div class="warn">Mode vacances actif : les horaires de l'API ne veulent rien dire tant qu'il est activé.</div>`;
-  h += `<div class="stats">
-    <div class="stat"><span>Reviews maintenant</span><b>${W.availableNow}</b></div>
-    <div class="stat"><span>${W.win.asleep ? "Arrivent demain" : "D'ici le coucher (" + fmtH(W.win.bedT) + ")"}</span><b>+${W.win.asleep ? W.hours.reduce((n, x) => n + x.n, 0) : W.untilBed}</b></div>
-    <div class="stat"><span>Leçons dispo</span><b>${W.lessons}</b><small>${W.lessonsToday ? `${W.lessonsToday} à faire aujourd'hui` : W.lessons ? `objectif du jour fait (${W.doneToday}/${W.perDay})` : "rien en attente"}</small></div>
-    <div class="stat"><span>Niveau ${W.L}</span><b>${W.levelStart ? dur(W.now - W.levelStart) : "—"}</b><small>${W.levelStart ? "depuis le " + new Date(W.levelStart).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }) : ""}</small></div>
-    <div class="stat"><span>Level up</span><b>${luOk ? "dans " + dur(LU.time - W.now) : "—"}</b><small>${luOk ? "au plus tôt " + fmtFull(LU.time) : ""}</small><small>${LU.passed} kanji Guru sur ${LU.need} nécessaires</small></div>
-  </div>`;
+  h += kpis([
+    { label: "Maintenant", value: W.availableNow, sub: "reviews" },
+    { label: W.win.asleep ? "Demain" : "D'ici " + fmtH(W.win.bedT), value: "+" + coming, sub: "reviews" },
+    { label: "Leçons", value: W.lessonsToday, sub: W.lessonsToday ? `sur ${W.lessons} dispo` : W.lessons ? `objectif fait (${W.doneToday}/${W.perDay})` : "rien en attente" },
+  ]);
 
-  // Heures à ne pas rater
+  // La session du niveau la plus serrée des 24 h : c'est elle qu'il ne faut pas rater.
   const tight = W.sessions.filter(s => s.hours != null);
-  h += `<h3>Sessions qui comptent pour le level up <small>(24 h)</small></h3>`;
-  if (!W.sessions.length) h += `<p class="muted small">Aucune review de radical ou kanji du niveau dans les 24 h.</p>`;
-  else h += `<ul class="sessions">${W.sessions.map(s => {
-    const what = [s.nR && plural(s.nR, "radical", "radicaux"), s.nK && plural(s.nK, "kanji", "kanji")].filter(Boolean).join(" + ");
-    const when = s.isNow ? "Maintenant" : fmtH(s.t) + (fmtDay(s.t) === "aujourd'hui" ? "" : " " + fmtDay(s.t));
-    const limit = s.deadline == null ? "" : ` → avant <b>${fmtH(s.deadline)}</b>${fmtDay(s.deadline) !== fmtDay(s.t) ? " " + fmtDay(s.deadline) : ""}`;
-    return `<li class="${s.awake || s.isNow ? "" : "night"}"><span class="when">${when}${limit}</span>${wkSessionBadge(s.hours)}<span class="muted">${what}${s.awake || s.isNow ? "" : " · 😴 pendant ta nuit"}</span></li>`;
-  }).join("")}</ul>`;
-  if (tight.length) h += `<p class="muted small">L'heure limite garantit que le passage Guru ne recule pas, et qu'une erreur peut encore être rattrapée dans la journée.</p>`;
+  const key = tight.length ? tight.reduce((a, s) => s.hours < a.hours ? s : a) : null;
+  h += `<p class="line">${key ? `${wkSessionBadge(key.hours)} ${wkWhen(key)}${wkLimit(key)} · ${wkWhat(key)}`
+    : `<span class="muted">Niveau ${W.L}${luOk ? ` · level up dans <b>${dur(LU.time - W.now)}</b>` : ""}</span>`}</p>`;
 
-  // Reviews heure par heure
-  h += `<h3>${W.win.asleep ? "Reviews de demain, heure par heure" : "Reviews qui arrivent avant le coucher"}</h3>`;
   h += W.hours.length ? barChart(W.hours.map(x => ({ label: new Date(x.t).getHours() + "h", value: x.n,
-    tip: `${fmtH(x.t)} : ${plural(x.n, "review", "reviews")}` })), "c-wk", { aria: "Reviews WaniKani par heure" })
+    tip: `${fmtH(x.t)} : ${plural(x.n, "review", "reviews")}` })), "c-wk", { compact: true, aria: "Reviews WaniKani par heure" })
     : `<p class="muted small">Plus rien avant le coucher.</p>`;
-  h += `<div class="links"><a href="wanikani-planner.html">Planning détaillé sur 48 h →</a><a href="https://www.wanikani.com/" target="_blank" rel="noopener">Ouvrir WaniKani ↗</a></div>`;
-  return h;
+
+  // Détails : niveau, level up, toutes les sessions qui comptent.
+  let d = `<p class="small">Niveau <b>${W.L}</b>${W.levelStart ? ` depuis ${dur(W.now - W.levelStart)} (le ${new Date(W.levelStart).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })})` : ""}
+    · level up ${luOk ? `au plus tôt <b>${fmtFull(LU.time)}</b>` : "—"} · ${LU.passed} kanji Guru sur ${LU.need}</p>`;
+  d += `<h3>Sessions qui comptent pour le level up <small>(24 h)</small></h3>`;
+  if (!W.sessions.length) d += `<p class="muted small">Aucune review de radical ou kanji du niveau dans les 24 h.</p>`;
+  else d += `<ul class="sessions">${W.sessions.map(s =>
+    `<li class="${s.awake || s.isNow ? "" : "night"}"><span class="when">${wkWhen(s)}${wkLimit(s)}</span>${wkSessionBadge(s.hours)}<span class="muted">${wkWhat(s)}${s.awake || s.isNow ? "" : " · 😴 pendant ta nuit"}</span></li>`).join("")}</ul>`;
+  if (tight.length) d += `<p class="muted small">L'heure limite garantit que le passage Guru ne recule pas, et qu'une erreur peut encore être rattrapée dans la journée.</p>`;
+  d += `<div class="links"><a href="wanikani-planner.html">Planning détaillé sur 48 h →</a></div>`;
+  return h + more(d);
 }

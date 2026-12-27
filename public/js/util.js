@@ -58,13 +58,23 @@ async function api(path, opts = {}) {
 // ---------- Histogramme simple (une seule série) ----------
 // bars : [{ label, value, tip, muted? }] ; cls : couleur de la série (classe CSS).
 // Chaque barre porte son nombre (étiquette directe) et une infobulle au survol.
+// opts.compact : version basse pour le haut des cartes (une étiquette d'heure sur deux si la place manque).
 function barChart(bars, cls, opts = {}) {
   const max = Math.max(1, ...bars.map(b => b.value));
-  return `<div class="bars ${cls}" role="img" aria-label="${esc(opts.aria || "")}">${bars.map(b =>
+  return `<div class="bars ${cls}${opts.compact ? " compact" : ""}" role="img" aria-label="${esc(opts.aria || "")}">${bars.map(b =>
     `<div class="bar${b.value ? "" : " zero"}${b.muted ? " muted" : ""}" data-tip="${esc(b.tip || "")}" tabindex="0">
        <b>${b.value || ""}</b><div class="col"><i style="height:${b.value / max * 100}%"></i></div><span>${esc(b.label)}</span>
      </div>`).join("")}</div>`;
 }
+
+// ---------- Cartes compactes ----------
+// Chiffres clés en haut de carte : [{ label, value, sub? }].
+const kpis = items => `<div class="kpis">${items.map(k =>
+  `<div class="kpi"><span>${k.label}</span><b>${k.value}</b>${k.sub ? `<small>${k.sub}</small>` : ""}</div>`).join("")}</div>`;
+// Le reste de la carte, replié (main.js se souvient des blocs ouverts).
+const more = (html, label = "Détails") => `<details class="more"><summary>${label}</summary>${html}</details>`;
+// Lien « Ouvrir ↗ » dans le titre de la carte.
+const openLink = (url, text = "Ouvrir ↗") => `<a class="open" href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
 
 // Pastille d'état : toujours une icône et un mot, jamais la couleur seule.
 const badge = (kind, text) => `<span class="badge b-${kind}">${text}</span>`;

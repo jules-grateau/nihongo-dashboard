@@ -38,7 +38,19 @@ async function onGoogleCredential(response) {
 }
 
 // ---------- Cartes ----------
-function setCard(id, html) { $(id).innerHTML = html; }
+// Les cartes sont réécrites à chaque actualisation : on rouvre les « Détails » que tu avais ouverts.
+const openMore = new Set(JSON.parse(localStorage.getItem("open_more") || "[]"));
+function setCard(id, html) {
+  $(id).innerHTML = html;
+  const d = $(id).querySelector("details.more");
+  if (d && openMore.has(id)) d.open = true;
+}
+document.addEventListener("toggle", e => {
+  if (!e.target.matches || !e.target.matches("details.more")) return;
+  const id = e.target.parentElement.id;
+  e.target.open ? openMore.add(id) : openMore.delete(id);
+  try { localStorage.setItem("open_more", JSON.stringify([...openMore])); } catch (err) {}
+}, true);
 const loading = '<p class="muted">Chargement…</p>';
 const failed = e => `<div class="warn">${esc(e.message)}</div>`;
 

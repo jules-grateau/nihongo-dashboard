@@ -63,46 +63,57 @@ function bpLessons(decks) {
   return rows;
 }
 
+// Prévision horaire entre `from` et `to` : { perHour: Map(heure → n), total }.
+// Ce qui arrive avant la première barre (fin de l'heure en cours, ou la nuit) y est ajouté.
+function bpWindow(series, now, from, to) {
+  const perHour = new Map();
+  let total = 0;
+  for (const [t, n] of series) {
+    if (t <= now || t >= to) continue;
+    const k = Math.max(floorH(t), from);
+    perHour.set(k, (perHour.get(k) || 0) + n);
+    total += n;
+  }
+  return { perHour, total };
+}
+
 function renderBunpro(R, cfg) {
-  if (R.error === "notoken") return `<p>Ajoute ton jeton Bunpro dans les <a href="#" data-open-settings>réglages</a> pour voir tes reviews.</p>`;
-  if (R.error === "token") return `<div class="warn">Bunpro a refusé le jeton : il a probablement expiré (il dure environ 2 semaines). Recopie-le dans les <a href="#" data-open-settings>réglages</a>.</div>`;
-  if (R.error === "blocked") return `<div class="warn">Bunpro (via Cloudflare) bloque les requêtes du serveur du tableau de bord : ton jeton n'y est pour rien.</div>`;
-  if (R.error === "rate") return `<div class="warn">Bunpro demande de ralentir. Réessaie dans une minute.</div>`;
-  if (R.error) return `<div class="warn">Bunpro ne répond pas (${esc(R.message || R.error)}).</div>`;
+  const head = openLink("https://bunpro.jp/dashboard");
+  if (R.error === "notoken") return head + `<p>Ajoute ton jeton Bunpro dans les <a href="#" data-open-settings>réglages</a> pour voir tes reviews.</p>`;
+  if (R.error === "token") return head + `<div class="warn">Bunpro a refusé le jeton : il a probablement expiré (il dure environ 2 semaines). Recopie-le dans les <a href="#" data-open-settings>réglages</a>.</div>`;
+  if (R.error === "blocked") return head + `<div class="warn">Bunpro (via Cloudflare) bloque les requêtes du serveur du tableau de bord : ton jeton n'y est pour rien.</div>`;
+  if (R.error === "rate") return head + `<div class="warn">Bunpro demande de ralentir. Réessaie dans une minute.</div>`;
+  if (R.error) return head + `<div class="warn">Bunpro ne répond pas (${esc(R.message || R.error)}).</div>`;
 
   const D = R.data, now = Date.now();
   const due = bpDue(D.due);
   const lessons = bpLessons(D.decks);
   const win = awakeWindow(cfg.wake, cfg.bed, now);
-  const series = bpSeries(D.hourly);   // vide = forme de réponse non reconnue
   const from = win.asleep ? win.wakeT + 24 * H : floorH(now) + H;
   const to = win.asleep ? win.bedT + 24 * H : win.bedT;
-  const perHour = new Map();
-  // Ce qui arrive avant la première barre (fin de l'heure en cours, ou la nuit) y est ajouté.
-  for (const [t, n] of series) {
-    if (t <= now || t >= to) continue;
-    const k = Math.max(floorH(t), from);
-    perHour.set(k, (perHour.get(k) || 0) + n);
-  }
+  const all = bpWindow(bpSeries(D.hourly), now, from, to);   // aucune heure lue = forme de réponse non reconnue
+  const readable = bpSeries(D.hourly).length > 0;
+  // Grammaire et vocabulaire séparés, si la réponse les sépare ({ grammar: {…}, vocab: {…} }).
+  const split = D.hourly && D.hourly.grammar && D.hourly.vocab
+    ? { g: bpWindow(bpSeries(D.hourly.grammar), now, from, to).total, v: bpWindow(bpSeries(D.hourly.vocab), now, from, to).total } : null;
   const hours = [];
-  for (let t = from; t < to; t += H) hours.push({ t, n: perHour.get(t) || 0 });
-  const coming = hours.reduce((n, x) => n + x.n, 0);
-  const lessonsLeft = lessons ? lessons.filter(r => r.active).reduce((n, r) => n + r.left, 0) : null;
+  for (let t = from; t < to; t += H) hours.push({ t, n: all.perHour.get(t) || 0 });
+  const active = lessons ? lessons.filter(r => r.active) : null;
+  const lessonsLeft = active ? active.reduce((n, r) => n + r.left, 0) : null;
+  const gv = (g, v) => `${g} gram. · ${v} vocab`;
 
-  let h = `<div class="stats">
-    <div class="stat"><span>Reviews maintenant</span><b>${due ? due.total : "?"}</b>${due && due.g != null ? `<small>${due.g} grammaire · ${due.v} vocab</small>` : ""}</div>
-    <div class="stat"><span>${win.asleep ? "Arrivent demain" : "D'ici le coucher (" + fmtH(win.bedT) + ")"}</span><b>${series.length ? "+" + coming : "?"}</b></div>
-    <div class="stat"><span>Leçons restantes aujourd'hui</span><b>${lessonsLeft == null ? "?" : lessonsLeft}</b><small>${lessons && lessons.length ? "d'après l'objectif du jour de tes decks" : ""}</small></div>
-  </div>`;
-  if (lessons && lessons.length) h += `<ul class="decks">${lessons.map(r => `<li><span>${esc(r.title)}</span><span class="muted">${r.done} / ${r.goal} aujourd'hui</span>${r.left ? badge("orange", r.left + " à faire") : badge("green", "✓ fait")}</li>`).join("")}</ul>`;
-
-  h += `<h3>${win.asleep ? "Reviews de demain, heure par heure" : "Reviews qui arrivent avant le coucher"}</h3>`;
-  h += !series.length ? `<p class="muted small">Prévision horaire illisible : regarde les réponses brutes ci-dessous et envoie-les-moi pour adapter la lecture.</p>`
-    : hours.length ? barChart(hours.map(x => ({ label: new Date(x.t).getHours() + "h", value: x.n, tip: `${fmtH(x.t)} : ${plural(x.n, "review", "reviews")}` })), "c-bp", { aria: "Reviews Bunpro par heure" })
+  let h = head + kpis([
+    { label: "Maintenant", value: due ? due.total : "?", sub: due && due.g != null ? gv(due.g, due.v) : "reviews" },
+    { label: win.asleep ? "Demain" : "D'ici " + fmtH(win.bedT), value: readable ? "+" + all.total : "?", sub: split ? gv(split.g, split.v) : "reviews" },
+    { label: "Leçons", value: lessonsLeft == null ? "?" : lessonsLeft, sub: active && active.length ? (active.length > 1 ? plural(active.length, "deck", "decks") : esc(active[0].title)) : "" },
+  ]);
+  h += !readable ? `<p class="muted small">Prévision horaire illisible : voir les réponses brutes dans les détails.</p>`
+    : hours.length ? barChart(hours.map(x => ({ label: new Date(x.t).getHours() + "h", value: x.n, tip: `${fmtH(x.t)} : ${plural(x.n, "review", "reviews")}` })), "c-bp", { compact: true, aria: "Reviews Bunpro par heure" })
     : `<p class="muted small">Plus rien avant le coucher.</p>`;
 
-  h += `<div class="links"><a href="https://bunpro.jp/dashboard" target="_blank" rel="noopener">Ouvrir Bunpro ↗</a></div>`;
-  h += `<details class="raw small"><summary>Réponses brutes de Bunpro (pour vérifier)</summary><p class="muted">Lu à ${fmtH(R.at)}. L'API de Bunpro n'étant pas documentée, si un chiffre est faux, c'est ici qu'on voit pourquoi.</p>${
+  let d = "";
+  if (lessons && lessons.length) d += `<h3>Objectif du jour des decks</h3><ul class="decks">${lessons.map(r => `<li><span>${esc(r.title)}</span><span class="muted">${r.done} / ${r.goal}</span>${r.left ? badge("orange", r.left + " à faire") : badge("green", "✓ fait")}</li>`).join("")}</ul>`;
+  d += `<details class="raw small"><summary>Réponses brutes de Bunpro (pour vérifier)</summary><p class="muted">Lu à ${fmtH(R.at)}. L'API de Bunpro n'étant pas documentée, si un chiffre est faux, c'est ici qu'on voit pourquoi.</p>${
     Object.entries(D).map(([k, v]) => `<b>${esc(k)}</b><pre>${esc(JSON.stringify(v, null, 1).slice(0, 4000))}</pre>`).join("")}</details>`;
-  return h;
+  return h + more(d);
 }
