@@ -145,3 +145,12 @@ dialog .grow { flex: 1; }
 /* Colonnes vides après le coucher (barChart minSlots) : l'axe continue, plus discret. */
 .bar.ghost .col { border-bottom-style: dashed; }
 .bar.ghost span { visibility: visible !important; }
+
+/* pileChart : total à faire (gris = déjà là, couleur = arrive dans l'heure), « +N » sous le total. */
+.bars.pile .col { gap: 2px; }
+.bars.pile .col i.base { background: color-mix(in srgb, var(--muted) 35%, transparent); border-radius: 0; }
+.bars.pile .col i:only-child.base, .bars.pile .col i:last-child:not(.base) { border-radius: 4px 4px 0 0; }
+.bars.pile .bar b { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; line-height: 1.1; }
+.bars.pile .bar b em { font-style: normal; font-weight: 500; font-size: 10px; color: var(--muted); }
+.bars.compact.pile { height: 96px; }
+.bars.compact.pile .bar b { height: 26px; }

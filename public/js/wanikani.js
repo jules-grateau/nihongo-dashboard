@@ -138,8 +138,7 @@ function renderWaniKani(W) {
   h += `<p class="line">${key ? `${wkSessionBadge(key.hours)} ${wkWhen(key)}${wkLimit(key)} · ${wkWhat(key)}`
     : `<span class="muted">Niveau ${W.L}${luOk ? ` · level up dans <b>${dur(LU.time - W.now)}</b>` : ""}</span>`}</p>`;
 
-  h += W.hours.length ? barChart(W.hours.map(x => ({ label: new Date(x.t).getHours() + "h", value: x.n,
-    tip: `${fmtH(x.t)} : ${plural(x.n, "review", "reviews")}` })), "c-wk", { compact: true, minSlots: 12, endLabel: "🌙", aria: "Reviews WaniKani par heure" })
+  h += W.hours.length ? pileChart(W.hours, W.availableNow, "c-wk", { compact: true, minSlots: 12, endLabel: "🌙", aria: "Reviews WaniKani à faire, heure par heure" })
     : `<p class="muted small">Plus rien avant le coucher.</p>`;
 
   // Détails : niveau, level up, toutes les sessions qui comptent.

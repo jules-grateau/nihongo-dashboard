@@ -71,6 +71,24 @@ function barChart(bars, cls, opts = {}) {
      </div>`).join("")}${Array.from({ length: ghosts }, (_, i) => ghost(i)).join("")}</div>`;
 }
 
+// Reviews qui s'accumulent heure par heure : chaque barre = total à faire à cette heure si tu n'en fais aucune.
+// Gris : ce qui attendait déjà ; couleur : ce qui arrive dans l'heure. Au-dessus : le total, et « +N ».
+// hours : [{ t, n }] ; start : reviews à faire maintenant. Mêmes options que barChart.
+function pileChart(hours, start, cls, opts = {}) {
+  let total = start || 0;
+  const bars = hours.map(x => { const base = total; total += x.n; return { t: x.t, base, n: x.n, total }; });
+  const max = Math.max(1, total);
+  const pct = v => (v / max * 100).toFixed(2) + "%";
+  const ghosts = Math.max(0, (opts.minSlots || 0) - bars.length);
+  const ghost = i => `<div class="bar ghost" aria-hidden="true"><b></b><div class="col"></div><span>${i === 0 && opts.endLabel ? opts.endLabel : ""}</span></div>`;
+  return `<div class="bars pile ${cls}${opts.compact ? " compact" : ""}" role="img" aria-label="${esc(opts.aria || "")}">${bars.map(b =>
+    `<div class="bar" data-tip="${esc(`${fmtH(b.t)} : ${b.n ? "+" + b.n + " → " : ""}${plural(b.total, "review", "reviews")} à faire si tu n'en fais aucune`)}" tabindex="0">
+       <b>${b.total || ""}${b.n ? `<em>+${b.n}</em>` : ""}</b>
+       <div class="col">${b.n ? `<i style="height:${pct(b.n)}"></i>` : ""}${b.base ? `<i class="base" style="height:${pct(b.base)}"></i>` : ""}</div>
+       <span>${new Date(b.t).getHours()}h</span>
+     </div>`).join("")}${Array.from({ length: ghosts }, (_, i) => ghost(i)).join("")}</div>`;
+}
+
 // ---------- Cartes compactes ----------
 // Chiffres clés en haut de carte : [{ label, value, sub? }].
 const kpis = items => `<div class="kpis">${items.map(k =>

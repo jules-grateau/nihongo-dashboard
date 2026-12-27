@@ -108,7 +108,7 @@ function renderBunpro(R, cfg) {
     { label: "Leçons", value: lessonsLeft == null ? "?" : lessonsLeft, sub: active && active.length ? (active.length > 1 ? plural(active.length, "deck", "decks") : esc(active[0].title)) : "" },
   ]);
   h += !readable ? `<p class="muted small">Prévision horaire illisible : voir les réponses brutes dans les détails.</p>`
-    : hours.length ? barChart(hours.map(x => ({ label: new Date(x.t).getHours() + "h", value: x.n, tip: `${fmtH(x.t)} : ${plural(x.n, "review", "reviews")}` })), "c-bp", { compact: true, minSlots: 12, endLabel: "🌙", aria: "Reviews Bunpro par heure" })
+    : hours.length ? pileChart(hours, due ? due.total : 0, "c-bp", { compact: true, minSlots: 12, endLabel: "🌙", aria: "Reviews Bunpro à faire, heure par heure" })
     : `<p class="muted small">Plus rien avant le coucher.</p>`;
 
   let d = "";
