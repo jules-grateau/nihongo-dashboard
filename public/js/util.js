@@ -59,12 +59,16 @@ async function api(path, opts = {}) {
 // bars : [{ label, value, tip, muted? }] ; cls : couleur de la série (classe CSS).
 // Chaque barre porte son nombre (étiquette directe) et une infobulle au survol.
 // opts.compact : version basse pour le haut des cartes (une étiquette d'heure sur deux si la place manque).
+// opts.minSlots : au moins ce nombre de colonnes ; les colonnes ajoutées restent vides (axe seul), la première
+// marquée opts.endLabel (ex. « 🌙 » = coucher). Les barres gardent ainsi la même largeur quand il en reste peu.
 function barChart(bars, cls, opts = {}) {
   const max = Math.max(1, ...bars.map(b => b.value));
+  const ghosts = Math.max(0, (opts.minSlots || 0) - bars.length);
+  const ghost = i => `<div class="bar ghost" aria-hidden="true"><b></b><div class="col"></div><span>${i === 0 && opts.endLabel ? opts.endLabel : ""}</span></div>`;
   return `<div class="bars ${cls}${opts.compact ? " compact" : ""}" role="img" aria-label="${esc(opts.aria || "")}">${bars.map(b =>
     `<div class="bar${b.value ? "" : " zero"}${b.muted ? " muted" : ""}" data-tip="${esc(b.tip || "")}" tabindex="0">
        <b>${b.value || ""}</b><div class="col"><i style="height:${b.value / max * 100}%"></i></div><span>${esc(b.label)}</span>
-     </div>`).join("")}</div>`;
+     </div>`).join("")}${Array.from({ length: ghosts }, (_, i) => ghost(i)).join("")}</div>`;
 }
 
 // ---------- Cartes compactes ----------

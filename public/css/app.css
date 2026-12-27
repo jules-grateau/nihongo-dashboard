@@ -127,3 +127,7 @@ dialog .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
 dialog .row label { flex: 1; min-width: 120px; }
 dialog .row.end { margin-top: 16px; }
 dialog .grow { flex: 1; }
+
+/* Colonnes vides après le coucher (barChart minSlots) : l'axe continue, plus discret. */
+.bar.ghost .col { border-bottom-style: dashed; }
+.bar.ghost span { visibility: visible !important; }
