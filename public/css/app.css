@@ -101,7 +101,7 @@ details.more[open] > summary { color: var(--ink); }
 .bars.compact { height: 78px; margin-top: 10px; }
 .bars.compact .bar b { font-size: 11px; height: 15px; }
 .bars.compact .bar span { font-size: 10px; height: 14px; }
-.bars.compact:has(.bar:nth-child(13)) .bar:nth-child(even) span { visibility: hidden; }
+.bars.compact:has(.bar:nth-child(17)) .bar:nth-child(even) span { visibility: hidden; }
 .bar:hover .col, .bar:focus .col { background: color-mix(in srgb, var(--ink) 6%, transparent); border-radius: 4px 4px 0 0; }
 .c-wk { --c: var(--wk); } .c-bp { --c: var(--bp); } .c-kk { --c: var(--kk); } .c-rd { --c: var(--rd); }
 @media (max-width: 560px) { .bars .bar:nth-child(even) span { visibility: hidden; } }
@@ -154,3 +154,18 @@ dialog .grow { flex: 1; }
 .bars.pile .bar b em { font-style: normal; font-weight: 500; font-size: 10px; color: var(--muted); }
 .bars.compact.pile { height: 96px; }
 .bars.compact.pile .bar b { height: 26px; }
+
+/* pileChart : heures de sommeil plus pâles ; heure à marge courte en couleur d'état (avec ⚠ dans le +N). */
+.bars.pile .bar.night .col i:not(.base) { opacity: .45; }
+.bars.pile .bar.st-red .col i:not(.base) { background: var(--red); opacity: 1; }
+.bars.pile .bar.st-orange .col i:not(.base) { background: var(--orange); opacity: 1; }
+.bars.pile .bar.st-red b em { color: var(--red); font-weight: 700; }
+.bars.pile .bar.st-orange b em { color: var(--orange); font-weight: 700; }
+.bars.pile .bar.bed span { visibility: visible !important; }
+.tip { white-space: pre-line; }
+
+/* Rangée secondaire de chiffres (niveau WaniKani) ; chiffre en couleur d'état. */
+.kpis.sm { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.kpis.sm .kpi b { font-size: 16px; font-weight: 600; }
+.kpi.red b { color: var(--red); } .kpi.orange b { color: var(--orange); }
+.kpis { margin-bottom: 10px; }

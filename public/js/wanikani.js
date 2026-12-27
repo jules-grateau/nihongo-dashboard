@@ -99,9 +99,30 @@ function wkCompute(D, cfgIn) {
   for (let t = from; t < to; t += H) hours.push({ t, n: perHour.get(t) || 0 });
   const untilBed = win.asleep ? 0 : hours.reduce((n, h) => n + h.n, 0);
 
+  // Histogramme de la carte : les 16 prochaines heures, nuit comprise. Une heure où arrive une session du niveau
+  // à marge courte prend la couleur de la pastille (rouge : à ne pas rater, orange : marge courte).
+  const sessionAt = new Map(sessions.map(s => [s.t, s]));
+  const next16 = [];
+  for (let i = 1; i <= 16; i++) next16.push({ t: floorH(D.now) + i * H, n: 0 });
+  for (const a of D.upcoming) {
+    if (!a.data.available_at || !a.data.started_at) continue;
+    const t = Date.parse(a.data.available_at);
+    if (t <= D.now) continue;
+    const slot = next16[Math.max(0, (floorH(t) - next16[0].t) / H)];   // fin de l'heure en cours : avec la première barre
+    if (slot) slot.n++;
+  }
+  for (const x of next16) {
+    x.night = !core.awake(x.t);
+    const s = sessionAt.get(x.t);
+    if (s && s.hours != null && s.hours <= 3) {
+      x.status = s.hours < 1 ? "red" : "orange";
+      x.tip = `${s.hours < 1 ? "🔴 À ne pas rater" : "🟠 Marge courte"} : ${wkWhat(s)}${s.deadline ? ", avant " + fmtH(s.deadline) : ""}`;
+    }
+  }
+
   return {
     L: D.L, vacation: !!D.user.data.current_vacation_started_at, now: D.now, win,
-    availableNow, untilBed, hours,
+    availableNow, untilBed, hours, next16, nowSession: sessions.find(s => s.isNow) || null,
     lessons: D.lessonsAvail.length, lessonsToday: Math.min(D.lessonsAvail.length, Math.max(0, cfgIn.perDay - D.doneToday)),
     doneToday: D.doneToday, perDay: cfgIn.perDay,
     levelStart: D.levelStart, LU, sessions,
@@ -126,25 +147,30 @@ function renderWaniKani(W) {
   const coming = W.win.asleep ? W.hours.reduce((n, x) => n + x.n, 0) : W.untilBed;
   let h = openLink("https://www.wanikani.com/");
   if (W.vacation) h += `<div class="warn">Mode vacances actif : les horaires de l'API ne veulent rien dire tant qu'il est activé.</div>`;
+  // Session du niveau disponible maintenant et à marge courte : le chiffre passe au rouge (ou orange).
+  const ns = W.nowSession && W.nowSession.hours != null && W.nowSession.hours <= 3 ? W.nowSession : null;
   h += kpis([
-    { label: "Maintenant", value: W.availableNow, sub: "reviews" },
+    { label: "Maintenant", value: W.availableNow, cls: ns ? (ns.hours < 1 ? "red" : "orange") : "",
+      sub: ns ? `${ns.hours < 1 ? "🔴" : "🟠"} ${wkWhat(ns)}${ns.deadline ? " avant " + fmtH(ns.deadline) : ""}` : "reviews" },
     { label: W.win.asleep ? "Demain" : "D'ici " + fmtH(W.win.bedT), value: "+" + coming, sub: "reviews" },
     { label: "Leçons", value: W.lessonsToday, sub: W.lessonsToday ? `sur ${W.lessons} dispo` : W.lessons ? `objectif fait (${W.doneToday}/${W.perDay})` : "rien en attente" },
   ]);
 
-  // La session du niveau la plus serrée des 24 h : c'est elle qu'il ne faut pas rater.
+  // Niveau : temps passé, level up au plus tôt, durée totale estimée du niveau.
+  const shortDate = t => new Date(t).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" }) + " " + fmtH(t);
+  h += kpis([
+    { label: `Niveau ${W.L}`, value: W.levelStart ? dur(W.now - W.levelStart) : "—",
+      sub: W.levelStart ? "depuis le " + new Date(W.levelStart).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "" },
+    { label: "Level up au plus tôt", value: luOk ? shortDate(LU.time) : "—", sub: luOk ? "dans " + dur(LU.time - W.now) : `${LU.passed} / ${LU.need} kanji Guru` },
+    { label: "Durée du niveau", value: luOk && W.levelStart ? dur(LU.time - W.levelStart) : "—", sub: `estimée · ${LU.passed} / ${LU.need} kanji Guru` },
+  ], "sm");
+
+  // 16 prochaines heures, nuit comprise : total à faire et +N ; heure en rouge = session du niveau à ne pas rater.
+  h += pileChart(W.next16, W.availableNow, "c-wk", { compact: true, aria: "Reviews WaniKani à faire, heure par heure, sur 16 h" });
+
+  // Détails : toutes les sessions qui comptent pour le level up.
   const tight = W.sessions.filter(s => s.hours != null);
-  const key = tight.length ? tight.reduce((a, s) => s.hours < a.hours ? s : a) : null;
-  h += `<p class="line">${key ? `${wkSessionBadge(key.hours)} ${wkWhen(key)}${wkLimit(key)} · ${wkWhat(key)}`
-    : `<span class="muted">Niveau ${W.L}${luOk ? ` · level up dans <b>${dur(LU.time - W.now)}</b>` : ""}</span>`}</p>`;
-
-  h += W.hours.length ? pileChart(W.hours, W.availableNow, "c-wk", { compact: true, minSlots: 12, endLabel: "🌙", aria: "Reviews WaniKani à faire, heure par heure" })
-    : `<p class="muted small">Plus rien avant le coucher.</p>`;
-
-  // Détails : niveau, level up, toutes les sessions qui comptent.
-  let d = `<p class="small">Niveau <b>${W.L}</b>${W.levelStart ? ` depuis ${dur(W.now - W.levelStart)} (le ${new Date(W.levelStart).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })})` : ""}
-    · level up ${luOk ? `au plus tôt <b>${fmtFull(LU.time)}</b>` : "—"} · ${LU.passed} kanji Guru sur ${LU.need}</p>`;
-  d += `<h3>Sessions qui comptent pour le level up <small>(24 h)</small></h3>`;
+  let d = `<h3>Sessions qui comptent pour le level up <small>(24 h)</small></h3>`;
   if (!W.sessions.length) d += `<p class="muted small">Aucune review de radical ou kanji du niveau dans les 24 h.</p>`;
   else d += `<ul class="sessions">${W.sessions.map(s =>
     `<li class="${s.awake || s.isNow ? "" : "night"}"><span class="when">${wkWhen(s)}${wkLimit(s)}</span>${wkSessionBadge(s.hours)}<span class="muted">${wkWhat(s)}${s.awake || s.isNow ? "" : " · 😴 pendant ta nuit"}</span></li>`).join("")}</ul>`;

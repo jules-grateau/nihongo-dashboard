@@ -73,26 +73,29 @@ function barChart(bars, cls, opts = {}) {
 
 // Reviews qui s'accumulent heure par heure : chaque barre = total à faire à cette heure si tu n'en fais aucune.
 // Gris : ce qui attendait déjà ; couleur : ce qui arrive dans l'heure. Au-dessus : le total, et « +N ».
-// hours : [{ t, n }] ; start : reviews à faire maintenant. Mêmes options que barChart.
+// hours : [{ t, n, night?, status?, tip? }] ; start : reviews à faire maintenant. Mêmes options que barChart.
+// night : heure de sommeil (barre plus pâle, 🌙 sur la première) ; status : "red" / "orange" (couleur d'état + ⚠).
 function pileChart(hours, start, cls, opts = {}) {
   let total = start || 0;
-  const bars = hours.map(x => { const base = total; total += x.n; return { t: x.t, base, n: x.n, total }; });
+  const bars = hours.map((x, i) => { const base = total; total += x.n;
+    return { ...x, base, total, bed: x.night && !(i > 0 && hours[i - 1].night) }; });
   const max = Math.max(1, total);
   const pct = v => (v / max * 100).toFixed(2) + "%";
   const ghosts = Math.max(0, (opts.minSlots || 0) - bars.length);
   const ghost = i => `<div class="bar ghost" aria-hidden="true"><b></b><div class="col"></div><span>${i === 0 && opts.endLabel ? opts.endLabel : ""}</span></div>`;
   return `<div class="bars pile ${cls}${opts.compact ? " compact" : ""}" role="img" aria-label="${esc(opts.aria || "")}">${bars.map(b =>
-    `<div class="bar" data-tip="${esc(`${fmtH(b.t)} : ${b.n ? "+" + b.n + " → " : ""}${plural(b.total, "review", "reviews")} à faire si tu n'en fais aucune`)}" tabindex="0">
-       <b>${b.total || ""}${b.n ? `<em>+${b.n}</em>` : ""}</b>
+    `<div class="bar${b.night ? " night" : ""}${b.status ? " st-" + b.status : ""}${b.bed ? " bed" : ""}" data-tip="${esc(`${fmtH(b.t)} : ${b.n ? "+" + b.n + " → " : ""}${plural(b.total, "review", "reviews")} à faire si tu n'en fais aucune${b.night ? " (pendant ta nuit)" : ""}${b.tip ? "\n" + b.tip : ""}`)}" tabindex="0">
+       <b>${b.total || ""}${b.n ? `<em>${b.status ? "⚠ " : ""}+${b.n}</em>` : ""}</b>
        <div class="col">${b.n ? `<i style="height:${pct(b.n)}"></i>` : ""}${b.base ? `<i class="base" style="height:${pct(b.base)}"></i>` : ""}</div>
-       <span>${new Date(b.t).getHours()}h</span>
+       <span>${b.bed ? "🌙" : ""}${new Date(b.t).getHours()}h</span>
      </div>`).join("")}${Array.from({ length: ghosts }, (_, i) => ghost(i)).join("")}</div>`;
 }
 
 // ---------- Cartes compactes ----------
 // Chiffres clés en haut de carte : [{ label, value, sub? }].
-const kpis = items => `<div class="kpis">${items.map(k =>
-  `<div class="kpi"><span>${k.label}</span><b>${k.value}</b>${k.sub ? `<small>${k.sub}</small>` : ""}</div>`).join("")}</div>`;
+// cls : "sm" = rangée secondaire, plus petite ; k.cls : couleur d'état du chiffre ("red", "orange").
+const kpis = (items, cls = "") => `<div class="kpis ${cls}">${items.map(k =>
+  `<div class="kpi${k.cls ? " " + k.cls : ""}"><span>${k.label}</span><b>${k.value}</b>${k.sub ? `<small>${k.sub}</small>` : ""}</div>`).join("")}</div>`;
 // Le reste de la carte, replié. Sur PC, il s'ouvre en panneau par-dessus les cartes du dessous (la carte garde sa hauteur).
 const more = (html, label = "Détails") => `<details class="more"><summary>${label}</summary><div class="more-body">${html}</div></details>`;
 // Lien « Ouvrir ↗ » dans le titre de la carte.
