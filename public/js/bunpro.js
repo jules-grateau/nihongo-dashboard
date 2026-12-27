@@ -66,6 +66,7 @@ function bpLessons(decks) {
 function renderBunpro(R, cfg) {
   if (R.error === "notoken") return `<p>Ajoute ton jeton Bunpro dans les <a href="#" data-open-settings>réglages</a> pour voir tes reviews.</p>`;
   if (R.error === "token") return `<div class="warn">Bunpro a refusé le jeton : il a probablement expiré (il dure environ 2 semaines). Recopie-le dans les <a href="#" data-open-settings>réglages</a>.</div>`;
+  if (R.error === "blocked") return `<div class="warn">Bunpro (via Cloudflare) bloque les requêtes du serveur du tableau de bord : ton jeton n'y est pour rien.</div>`;
   if (R.error === "rate") return `<div class="warn">Bunpro demande de ralentir. Réessaie dans une minute.</div>`;
   if (R.error) return `<div class="warn">Bunpro ne répond pas (${esc(R.message || R.error)}).</div>`;
 
