@@ -6,8 +6,8 @@
 //   GET    /api/config       → ID client Google, pour le bouton de connexion
 //   POST   /api/login        → { credential } fourni par Google → ouvre une session (cookie)
 //   POST   /api/logout       → ferme la session
-//   GET    /api/state        → réglages, jours de lecture, progression kanji-keiko
-//   PUT    /api/settings     → { wake?, bed?, perDay?, wk?, bunpro? }
+//   GET    /api/state        → réglages, jours de lecture, progression kanji-keiko (par son API)
+//   PUT    /api/settings     → { wake?, bed?, perDay?, wk?, bunpro?, kk? }
 //   PUT    /api/reads/:jour  → { note } coche le jour ; DELETE le décoche
 //   GET    /api/bunpro       → données Bunpro relayées (?force=1 pour ignorer le cache de 2 min)
 const http = require("http");
@@ -19,19 +19,15 @@ const bunpro = require("./src/bunpro");
 const kanjikeiko = require("./src/kanjikeiko");
 const { send, readJson, serveStatic } = require("./src/http");
 
-function publicState(user) {
+// Les jetons Bunpro et kanji-keiko restent sur le serveur : la page sait seulement s'ils sont enregistrés.
+async function publicState(user) {
   const st = store.getState(user.id);
-  let kk;
-  try { kk = kanjikeiko.read(user.id); } catch (e) { kk = { enabled: true, found: false }; }
-  const { bunpro: bpToken, wk, ...rest } = st.settings;
-  // Clé WaniKani : celle du tableau de bord, sinon celle déjà enregistrée dans kanji-keiko.
-  const wkKey = wk || kk._wk || "";
-  delete kk._wk;
+  const { bunpro: bpToken, kk: kkKey, ...rest } = st.settings;
   return {
     me: { email: user.email, name: user.name },
-    settings: { ...rest, wk: wkKey, wkSource: wk ? "dashboard" : wkKey ? "kanji-keiko" : "", bunproSet: !!bpToken },
+    settings: { ...rest, bunproSet: !!bpToken, kkSet: !!kkKey },
     reads: st.reads,
-    kanjiKeiko: kk,
+    kanjiKeiko: await kanjikeiko.read(user.id, kkKey),
   };
 }
 
@@ -63,12 +59,12 @@ function handlePublicApi(req, res, url) {
 }
 
 async function handlePrivateApi(req, res, url, query, user) {
-  if (url === "/api/state" && req.method === "GET") return send(res, 200, publicState(user));
+  if (url === "/api/state" && req.method === "GET") return send(res, 200, await publicState(user));
 
   if (url === "/api/settings" && req.method === "PUT") {
-    return readJson(req, res, body => {
+    return readJson(req, res, async body => {
       try { store.updateSettings(user.id, body); } catch (e) { return send(res, 400, { error: e.message }); }
-      send(res, 200, publicState(user));
+      send(res, 200, await publicState(user));
     });
   }
 

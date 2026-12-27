@@ -40,8 +40,9 @@ module.exports = {
   USERS_DIR: path.join(DATA_DIR, "users"),
   PUBLIC_DIR: path.join(ROOT, "public"),
   MAX_BODY: 1e5,                                       // taille max d'une requête, en octets
-  // Dossier users/ de kanji-keiko (monté en lecture seule). Vide = carte KanjiKeiko désactivée.
-  KANJI_KEIKO_USERS_DIR: process.env.KANJI_KEIKO_USERS_DIR || "",
   // Adresse de l'appli kanji-keiko, pour le lien « Ouvrir » de la carte.
   KANJI_KEIKO_URL: process.env.KANJI_KEIKO_URL || "",
+  // Adresse où ce serveur interroge l'API de kanji-keiko (défaut : KANJI_KEIKO_URL). Vide = carte désactivée.
+  // Utile quand les deux tournent côte à côte (ex. http://kanji-keiko:3000 dans le réseau Docker).
+  KANJI_KEIKO_API_URL: (process.env.KANJI_KEIKO_API_URL || process.env.KANJI_KEIKO_URL || "").replace(/\/+$/, ""),
 };

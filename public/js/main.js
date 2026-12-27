@@ -107,10 +107,11 @@ document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id
 function openSettings() {
   const s = state.settings;
   $("set-wake").value = s.wake; $("set-bed").value = s.bed; $("set-perday").value = s.perDay;
-  $("set-wk").value = s.wkSource === "dashboard" ? s.wk : "";
-  $("set-wk-note").textContent = s.wkSource === "kanji-keiko" ? "Pour l'instant, c'est la clé enregistrée dans KanjiKeiko qui sert. Colles-en une ici pour la remplacer." : "";
+  $("set-wk").value = s.wk;
   $("set-bp").value = "";
   $("set-bp").placeholder = s.bunproSet ? "jeton enregistré (laisse vide pour le garder)" : "colle ici frontend_api_token";
+  $("set-kk").value = "";
+  $("set-kk").placeholder = s.kkSet ? "clé enregistrée (laisse vide pour la garder)" : "kk_…";
   $("set-msg").textContent = "";
   $("settings").showModal();
 }
@@ -118,9 +119,10 @@ function openSettings() {
 $("settings-form").addEventListener("submit", async e => {
   e.preventDefault();
   const body = { wake: +$("set-wake").value, bed: +$("set-bed").value, perDay: +$("set-perday").value };
-  const wk = $("set-wk").value.trim(), bp = $("set-bp").value.trim();
-  if (wk || state.settings.wkSource === "dashboard") body.wk = wk;
+  const bp = $("set-bp").value.trim(), kk = $("set-kk").value.trim();
+  body.wk = $("set-wk").value.trim();
   if (bp) body.bunpro = bp;
+  if (kk) body.kk = kk;
   try { await api("settings", { method: "PUT", body }); }
   catch (err) { $("set-msg").textContent = err.message; return; }
   $("settings").close();
@@ -128,6 +130,10 @@ $("settings-form").addEventListener("submit", async e => {
 });
 $("set-bp-clear").onclick = async () => {
   await api("settings", { method: "PUT", body: { bunpro: "" } });
+  $("settings").close(); refresh(true);
+};
+$("set-kk-clear").onclick = async () => {
+  await api("settings", { method: "PUT", body: { kk: "" } });
   $("settings").close(); refresh(true);
 };
 $("set-cancel").onclick = () => $("settings").close();

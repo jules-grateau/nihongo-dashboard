@@ -15,9 +15,9 @@ Serveur Node sans dépendance, connexion avec Google, comme kanji-keiko.
 
 | Carte | Source |
 |---|---|
-| WaniKani | appelée par le navigateur sur `api.wanikani.com` avec ta clé API (réglages ; à défaut, celle enregistrée dans KanjiKeiko) |
+| WaniKani | appelée par le navigateur sur `api.wanikani.com` avec ta clé API (réglages) |
 | Bunpro | relayée par le serveur (`/api/bunpro`) : Bunpro refuse les appels venant d'une autre page. API « frontend » non officielle, jeton `frontend_api_token` à recopier depuis les cookies de bunpro.jp (il expire ~ toutes les 2 semaines). Cache de 2 min, une requête par seconde. |
-| KanjiKeiko | lecture seule des fichiers `users/<id Google>.json` de kanji-keiko (`KANJI_KEIKO_USERS_DIR`) : il faut se connecter avec le même compte Google |
+| KanjiKeiko | API de kanji-keiko (`GET /api/v1/progress`) avec ta clé API, créée dans KanjiKeiko → Réglages → Clé API et collée dans les réglages |
 | Lecture | stockée ici, dans `data/users/<id Google>.json` |
 
 Les journées KanjiKeiko et Lecture vont de 4 h à 4 h, comme dans kanji-keiko.
@@ -38,8 +38,8 @@ dans ses *Origines JavaScript autorisées* (Google Cloud Console → Identifiant
 |---|---|
 | `GOOGLE_CLIENT_ID` | obligatoire |
 | `ALLOWED_EMAILS` | comptes autorisés, séparés par des virgules (conseillé) ; vide = tout compte Google |
-| `KANJI_KEIKO_USERS_DIR` | dossier `users/` de kanji-keiko ; vide = carte KanjiKeiko désactivée |
-| `KANJI_KEIKO_URL` | adresse de KanjiKeiko pour le lien « Ouvrir » |
+| `KANJI_KEIKO_URL` | adresse de KanjiKeiko : lien « Ouvrir » et API ; vide = carte KanjiKeiko désactivée |
+| `KANJI_KEIKO_API_URL` | autre adresse pour l'API, vue depuis le serveur (ex. `http://kanji-keiko:3000` dans le réseau Docker) ; défaut `KANJI_KEIKO_URL` |
 | `DATA_DIR` | données de ce tableau de bord (défaut `./data`) |
 | `SESSION_SECRET` | clé des cookies ; générée et gardée dans `DATA_DIR` si absente |
 | `HOST`, `PORT` | défaut `127.0.0.1:3100` |
@@ -60,13 +60,12 @@ Dans le `docker-compose.yml` du VPS, à côté du service `kanji-keiko` :
     environment:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
       ALLOWED_EMAILS: ton.adresse@gmail.com
-      KANJI_KEIKO_USERS_DIR: /kanji-keiko/users
       KANJI_KEIKO_URL: https://adresse-de-kanji-keiko
+      KANJI_KEIKO_API_URL: http://kanji-keiko:3000   # nom du service dans le même compose : pas de détour par Internet
     ports:
       - "127.0.0.1:3100:3100"
     volumes:
       - dashboard-data:/data
-      - <volume de données de kanji-keiko>:/kanji-keiko:ro   # le même que celui monté sur /data de kanji-keiko
 ```
 
 (et `dashboard-data:` dans la liste `volumes:` du bas). Puis un sous-domaine dans le reverse proxy vers `127.0.0.1:3100`, en HTTPS.
@@ -77,7 +76,7 @@ Dans le `docker-compose.yml` du VPS, à côté du service `kanji-keiko` :
 server.js              routes HTTP
 src/
   bunpro.js            relais vers l'API frontend de Bunpro
-  kanjikeiko.js        lecture de la progression kanji-keiko
+  kanjikeiko.js        progression kanji-keiko, par son API (clé API)
   store.js             réglages et jours de lecture (un JSON par utilisateur)
   google.js session.js http.js config.js   repris de kanji-keiko
 public/

@@ -1,9 +1,9 @@
 // Données du tableau de bord : un fichier JSON par utilisateur dans data/users/.
 //
 // state = {
-//   settings: { wake, bed, perDay, wk, bunpro }
+//   settings: { wake, bed, perDay, wk, bunpro, kk }
 //     wake / bed : heures de réveil et de coucher (0-23), perDay : leçons WaniKani par jour,
-//     wk : clé API WaniKani, bunpro : jeton « frontend_api_token » de Bunpro.
+//     wk : clé API WaniKani, bunpro : jeton « frontend_api_token » de Bunpro, kk : clé API kanji-keiko.
 //   reads: { "AAAA-MM-JJ": note }   jours où j'ai lu en japonais (note facultative, peut être "")
 // }
 const fs = require("fs");
@@ -13,7 +13,7 @@ const { USERS_DIR } = require("./config");
 const DAY_FORMAT = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_NOTE = 300;
 const MAX_DAYS = 5000;
-const DEFAULTS = { wake: 8, bed: 23, perDay: 15, wk: "", bunpro: "" };
+const DEFAULTS = { wake: 8, bed: 23, perDay: 15, wk: "", bunpro: "", kk: "" };
 
 fs.mkdirSync(USERS_DIR, { recursive: true });
 const cache = new Map();
@@ -57,6 +57,7 @@ function updateSettings(userId, s) {
   }
   if ("wk" in s) { if (!isToken(s.wk)) throw new Error("clé WaniKani invalide"); cur.wk = s.wk.trim(); }
   if ("bunpro" in s) { if (!isToken(s.bunpro)) throw new Error("jeton Bunpro invalide"); cur.bunpro = s.bunpro.trim(); }
+  if ("kk" in s) { if (!isToken(s.kk)) throw new Error("clé API kanji-keiko invalide"); cur.kk = s.kk.trim(); }
   save(userId, state);
   return state;
 }

@@ -1,30 +1,46 @@
-// Lecture de la progression kanji-keiko : son dossier users/ est monté ici en lecture seule.
-// Le fichier d'un utilisateur s'appelle <identifiant Google>.json, le même identifiant que la connexion ici
-// (Google donne le même « sub » à un compte, quelle que soit l'application).
+// Progression kanji-keiko, lue par son API (GET /api/v1/progress) avec la clé API de l'utilisateur,
+// créée dans kanji-keiko → Réglages → Clé API.
 // Format (voir kanji-keiko/src/store.js) : srs { kanji: [boîte, prochaineRévision ms, justes, ratés] },
-// intro { "AAAA-MM-JJ": [kanji…] }, settings { goal, wk, … }.
-const fs = require("fs");
-const path = require("path");
-const { KANJI_KEIKO_USERS_DIR, KANJI_KEIKO_URL } = require("./config");
+// intro { "AAAA-MM-JJ": [kanji…] }, settings { goal, … }.
+const { KANJI_KEIKO_API_URL, KANJI_KEIKO_URL } = require("./config");
 
-const enabled = () => !!KANJI_KEIKO_USERS_DIR;
+const CACHE_MS = 60e3;
+const TIMEOUT_MS = 8000;
+const cache = new Map();   // userId → { at, key, data }
+
+const enabled = () => !!KANJI_KEIKO_API_URL;
+
+async function fetchProgress(key) {
+  let res;
+  try {
+    res = await fetch(KANJI_KEIKO_API_URL + "/api/v1/progress", {
+      headers: { Authorization: "Bearer " + key, Accept: "application/json" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+  } catch (e) {
+    throw Object.assign(new Error("kanji-keiko ne répond pas"), { code: "network" });
+  }
+  if (res.status === 401) throw Object.assign(new Error("clé API kanji-keiko refusée"), { code: "token" });
+  if (!res.ok) throw Object.assign(new Error("kanji-keiko a répondu " + res.status), { code: "network" });
+  return res.json();
+}
 
 // Ne renvoie que ce que le tableau de bord utilise : boîte et date de chaque kanji, kanji découverts, objectif.
-function read(userId) {
+async function read(userId, key) {
   if (!enabled()) return { enabled: false };
-  if (!/^[\w-]{1,64}$/.test(userId)) throw new Error("identifiant invalide");
-  let state;
-  try { state = JSON.parse(fs.readFileSync(path.join(KANJI_KEIKO_USERS_DIR, userId + ".json"), "utf8")); }
-  catch (e) { return { enabled: true, found: false, url: KANJI_KEIKO_URL }; }
-  const srs = {};
+  const base = { enabled: true, url: KANJI_KEIKO_URL };
+  if (!key) return { ...base, error: "notoken" };
+
+  let c = cache.get(userId);
+  if (!c || c.key !== key || Date.now() - c.at > CACHE_MS) {
+    try { c = { at: Date.now(), key, data: await fetchProgress(key) }; }
+    catch (e) { return { ...base, error: e.code, message: e.message }; }
+    cache.set(userId, c);
+  }
+  const state = c.data, srs = {};
   for (const [k, e] of Object.entries(state.srs || {})) if (Array.isArray(e)) srs[k] = [e[0], e[1]];
   const s = state.settings || {};
-  return {
-    enabled: true, found: true, url: KANJI_KEIKO_URL,
-    srs, intro: state.intro || {}, goal: Number.isInteger(s.goal) ? s.goal : 10,
-    hasWk: typeof s.wk === "string" && s.wk.length > 0,
-    _wk: typeof s.wk === "string" ? s.wk : "",
-  };
+  return { ...base, srs, intro: state.intro || {}, goal: Number.isInteger(s.goal) ? s.goal : 10 };
 }
 
 module.exports = { read, enabled };

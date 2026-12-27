@@ -62,7 +62,11 @@
     <label>Clé API WaniKani (v2)
       <input id="set-wk" type="password" autocomplete="off" placeholder="wanikani.com → Settings → API Tokens">
     </label>
-    <p class="small muted" id="set-wk-note"></p>
+
+    <label>Clé API KanjiKeiko
+      <input id="set-kk" type="password" autocomplete="off">
+    </label>
+    <p class="small muted">Dans KanjiKeiko : Réglages → Clé API → « Créer une clé », puis colle-la ici.</p>
 
     <label>Jeton Bunpro
       <input id="set-bp" type="password" autocomplete="off">
@@ -81,6 +85,7 @@
     <div class="row end">
       <button type="button" class="ghost" id="logout">Se déconnecter</button>
       <button type="button" class="ghost" id="set-bp-clear">Oublier le jeton Bunpro</button>
+      <button type="button" class="ghost" id="set-kk-clear">Oublier la clé KanjiKeiko</button>
       <span class="grow"></span>
       <button type="button" class="ghost" id="set-cancel">Annuler</button>
       <button type="submit">Enregistrer</button>

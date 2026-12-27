@@ -7,9 +7,11 @@ const KK_KNOWN_BOX = 99;
 const KK_DAYS = 7;
 
 function renderKanjiKeiko(K) {
-  if (!K || !K.enabled) return `<p class="muted">Lecture de kanji-keiko non configurée sur le serveur (variable <code>KANJI_KEIKO_USERS_DIR</code>).</p>`;
+  if (!K || !K.enabled) return `<p class="muted">KanjiKeiko n'est pas configuré sur le serveur (variable <code>KANJI_KEIKO_URL</code>).</p>`;
   const open = K.url ? `<div class="links"><a href="${esc(K.url)}" target="_blank" rel="noopener">Ouvrir KanjiKeiko ↗</a></div>` : "";
-  if (!K.found) return `<p class="muted">Aucune progression kanji-keiko pour ce compte Google. Connecte-toi à KanjiKeiko avec le même compte.</p>` + open;
+  if (K.error === "notoken") return `<p>Ajoute ta clé API KanjiKeiko dans les <a href="#" data-open-settings>réglages</a> (à créer dans KanjiKeiko → Réglages → Clé API).</p>` + open;
+  if (K.error === "token") return `<div class="warn">KanjiKeiko a refusé la clé API : elle a peut-être été remplacée ou supprimée. Recopie-la dans les <a href="#" data-open-settings>réglages</a>.</div>` + open;
+  if (K.error) return `<div class="warn">${esc(K.message || "KanjiKeiko est injoignable.")}</div>` + open;
 
   const ends = Array.from({ length: KK_DAYS }, (_, d) => studyDayStart(d + 1));
   const counts = Array(KK_DAYS).fill(0);
