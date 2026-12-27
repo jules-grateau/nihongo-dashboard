@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WaniKani — planning des reviews pour level up</title>
+<style>
+  :root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1f;--muted:#6b6b70;--line:#e4e2dc;
+        --rad:#00a1f1;--kan:#f100a1;--voc:#a100f1;--red:#d93025;--orange:#e37400;--green:#188038}
+  @media (prefers-color-scheme:dark){:root{--bg:#141416;--card:#1e1e22;--ink:#ececf0;--muted:#9a9aa3;--line:#2e2e34}}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink)}
+  main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+  h1{font-size:22px;margin:0 0 4px} h2{font-size:17px;margin:28px 0 10px}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:10px 0}
+  form{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+  label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+  input{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+  input[type=number]{width:80px} input[type=password]{width:300px;max-width:100%}
+  button{font:inherit;padding:8px 14px;border:0;border-radius:8px;background:var(--ink);color:var(--bg);cursor:pointer}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .stat b{display:block;font-size:22px}
+  .slot{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:start}
+  .total{min-width:74px;text-align:center;border-radius:12px;padding:6px 10px;background:var(--ink);color:var(--bg)}
+  .total b{display:block;font-size:22px;line-height:1.1}
+  .total span{font-size:11px;opacity:.8}
+  .total .plus{display:block;font-size:12px;opacity:1;font-weight:600}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+  .win{position:relative;margin:14px 0;padding:10px 10px 4px 22px;border-radius:14px;
+       background:color-mix(in srgb,var(--orange) 7%,transparent);border:1px dashed color-mix(in srgb,var(--orange) 45%,transparent)}
+  .win::before{content:'';position:absolute;left:8px;top:14px;bottom:14px;width:5px;border-radius:3px;background:linear-gradient(var(--orange),var(--red))}
+  .win-head{font-size:13px;font-weight:600;color:var(--orange);margin:0 0 2px}
+  .win .card{margin:8px 0}
+  .slot .when{font-weight:600} .slot .when span{display:block;font-weight:400;font-size:13px;color:var(--muted)}
+  .badge{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;margin-right:6px}
+  .b-red{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+  .b-orange{background:color-mix(in srgb,var(--orange) 15%,transparent);color:var(--orange)}
+  .b-green{background:color-mix(in srgb,var(--green) 15%,transparent);color:var(--green)}
+  .b-grey{background:color-mix(in srgb,var(--muted) 15%,transparent);color:var(--muted)}
+  .chip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;margin:2px 3px 2px 0;border-radius:6px;color:#fff;font-size:14px}
+  .chip.radical{background:var(--rad)} .chip.kanji{background:var(--kan)} .chip.vocabulary,.chip.kana_vocabulary{background:var(--voc)}
+  .chip small{opacity:.85;font-size:11px}
+  .items{margin-top:6px}
+  .counts span{margin-right:12px}
+  .night{opacity:.6}
+  .err{color:var(--red);font-weight:600}
+  details summary{cursor:pointer;color:var(--muted)}
+  table{border-collapse:collapse;width:100%;font-size:14px} td,th{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main>
+  <div class="small"><a href="./" style="color:inherit">← Tableau de bord</a></div>
+  <h1>Planning des reviews WaniKani</h1>
+  <div class="muted small">Priorité au level up : radicaux et kanji du niveau en cours. Le vocabulaire est indiqué mais jamais urgent.</div>
+
+  <div class="card">
+    <form id="f">
+      <label>Token API v2 (Settings → API Tokens)<input id="token" type="password" autocomplete="off" required></label>
+      <label>Je fais mes reviews à partir de<input id="start" type="number" min="0" max="23" value="8"></label>
+      <label>jusqu'à (heure de coucher)<input id="end" type="number" min="0" max="23" value="23"></label>
+      <label>Nouveaux items par jour<input id="perday" type="number" min="1" max="200" value="15"></label>
+      <button type="button" id="go">Charger / actualiser</button>
+    </form>
+    <div class="small muted" style="margin-top:8px">Le token est gardé uniquement dans ce navigateur. Il est envoyé seulement à api.wanikani.com.</div>
+  </div>
+
+  <div id="out"></div>
+
+  <details class="card small">
+    <summary>Comment c'est calculé</summary>
+    <p>Pour chaque radical et kanji du niveau qui n'est pas encore Guru, la page simule la suite des reviews jusqu'au Guru. Elle suppose que tu réponds juste et que tu fais chaque review dès qu'elle tombe dans tes heures d'éveil. Elle utilise les vrais intervalles SRS de ton compte. WaniKani arrondit chaque prochaine review à l'heure pile inférieure.</p>
+    <p><b>Les leçons</b> ne sont pas dans le planning des reviews. La page suppose que tu fais tes nouveaux items chaque jour à ton heure de début (aujourd'hui : maintenant, moins ceux déjà faits), avec le nombre choisi, dans l'ordre radicaux, puis kanji, puis vocab. Les radicaux et kanji d'anciens niveaux encore en attente passent en premier.</p>
+    <p>Les kanji encore verrouillés sont débloqués à la date où tous leurs radicaux passent Guru. La date de level up correspond au moment où 90 % des kanji du niveau sont Guru.</p>
+    <p><b>La marge</b> : la page décale la review heure par heure et cherche jusqu'à quand tu peux la faire sans repousser le passage Guru de l'item. Tous les radicaux et kanji du niveau sont traités pareil, puisque chacun peut servir à remplacer un kanji raté. 🔴 veut dire à faire dans l'heure, 🟠 qu'il reste 3 h ou moins, 🟢 que tu as de la marge.</p>
+    <p><b>Si tu rates</b> : un item raté en Apprentice redescend d'un cran (minimum Apprentice 1), donc sa re-review revient plus vite (A2 raté → revient dans 4 h au lieu de 8 h). L'heure limite affichée tient compte des deux cas. Elle garantit que la suite ne recule pas si tu réponds juste, et que la re-review tombe encore à temps si tu te trompes.</p>
+    <p>Une mauvaise réponse fait redescendre l'item, ce qui change tout le calcul. Il faut donc actualiser après chaque session.</p>
+  </details>
+</main>
+
+<script>
+// CORE START
+const H = 3600000;
+const UNIT = {milliseconds:1, seconds:1000, minutes:60000, hours:H, days:24*H, weeks:168*H};
+const floorH = t => Math.floor(t / H) * H;
+
+function makeCore(cfg){
+  const awake = t => { const h = new Date(t).getHours();
+    return cfg.start < cfg.end ? (h >= cfg.start && h < cfg.end) : (h >= cfg.start || h < cfg.end); };
+  const nextDoable = t => { if (awake(t)) return t; let x = floorH(t) + H;
+    for (let i = 0; i < 48 && !awake(x); i++) x += H; return x; };
+  // review (ou leçon si s=0) faite au temps t depuis l'étape s -> moment où l'item devient Guru
+  // fail=true : la première review (au temps t) est ratée une fois, puis tout est juste
+  function guruTime(srsId, s, t, fail){
+    const sys = cfg.srs[srsId];
+    if (fail && s > 0){
+      s = Math.max(1, s - (s >= sys.passing ? 2 : 1));
+      t = nextDoable(floorH(t + sys.intervals[s]));
+    }
+    for (let guard = 0; guard < 20; guard++){
+      s += 1;
+      if (s >= sys.passing) return t;
+      t = nextDoable(floorH(t + sys.intervals[s]));
+    }
+    return t;
+  }
+  const nextAfter = (srsId, s, t) => floorH(t + cfg.srs[srsId].intervals[s + 1]);
+  const failStage = (srsId, s) => Math.max(1, s - (s >= cfg.srs[srsId].passing ? 2 : 1));
+  const nextAfterFail = (srsId, s, t) => floorH(t + cfg.srs[srsId].intervals[failStage(srsId, s)]);
+  return {awake, nextDoable, guruTime, nextAfter, failStage, nextAfterFail};
+}
+
+// Créneaux de leçons : cfg.perDay par jour à l'heure de début (aujourd'hui : maintenant, moins celles déjà faites)
+function lessonSlots(core, cfg){
+  const out = [], d = new Date(cfg.now); d.setHours(cfg.start, 0, 0, 0);
+  const rem = Math.max(0, cfg.perDay - (cfg.doneToday || 0));
+  if (rem > 0){
+    if (core.awake(cfg.now)) out.push({t: cfg.now, cap: rem});
+    else if (cfg.now < d.getTime()) out.push({t: d.getTime(), cap: rem});
+  }
+  for (let k = 1; k <= 90; k++){ const x = new Date(d); x.setDate(x.getDate() + k); out.push({t: x.getTime(), cap: cfg.perDay}); }
+  return out;
+}
+
+// Projection : reviews en cours + leçons simulées (perDay/jour, radicaux > kanji, vocab ignoré)
+function projectLevelUp(core, cfg, items){
+  const rad = {}, perKanji = {}, unlockAt = {}, lessonAt = {};
+  const pending = [];
+  for (const it of items){
+    let g = null;
+    if (it.passedAt != null) g = it.passedAt;
+    else if (!it.lesson && it.avail != null) g = core.guruTime(it.srsId, it.stage, core.nextDoable(Math.max(cfg.now, it.avail)));
+    else pending.push(it);
+    if (g != null){ if (it.type === 'radical') rad[it.sid] = g; else perKanji[it.sid] = g; }
+  }
+  // déblocage : leçon dispo (unlocked_at) ou, si verrouillé, quand tous ses radicaux sont Guru
+  const unlock = it => {
+    if (it.lesson) return it.avail;
+    if (it.type === 'radical') return cfg.now;
+    let u = cfg.now;
+    for (const c of it.components){ if (c in rad) u = Math.max(u, rad[c]); else if (pending.some(p => p.sid === c)) return Infinity; }
+    return u;
+  };
+  let other = {radical: (cfg.otherLessons || {}).radical || 0, kanji: (cfg.otherLessons || {}).kanji || 0};
+  for (const slot of lessonSlots(core, cfg)){
+    if (!pending.length) break;
+    let cap = slot.cap;
+    for (const type of ['radical', 'kanji']){
+      const o = Math.min(cap, other[type]); other[type] -= o; cap -= o;
+      const ready = pending.filter(p => p.type === type && unlock(p) <= slot.t).sort((a, b) => unlock(a) - unlock(b));
+      for (const it of ready){
+        if (cap <= 0) break;
+        if (it.type === 'kanji') unlockAt[it.sid] = unlock(it);
+        cap--; lessonAt[it.sid] = slot.t;
+        const g = core.guruTime(it.srsId, 0, slot.t);
+        if (type === 'radical') rad[it.sid] = g; else perKanji[it.sid] = g;
+        pending.splice(pending.indexOf(it), 1);
+      }
+    }
+  }
+  const times = items.filter(i => i.type === 'kanji').map(i => perKanji[i.sid] ?? Infinity).sort((a, b) => a - b);
+  const need = Math.ceil(0.9 * times.length);
+  return {time: times[need - 1], need, total: times.length, perKanji, unlockAt, lessonAt,
+          passed: items.filter(i => i.type === 'kanji' && i.passedAt != null).length};
+}
+
+// Jusqu'à quelle heure peut-on faire cet item sans repousser son propre passage Guru ?
+// Tous les radicaux et kanji du niveau sont traités comme nécessaires (chacun peut remplacer un kanji raté).
+// Deux cas : réponse juste (la suite ne doit pas reculer) et réponse fausse (la re-review doit rester à temps).
+function slack(core, cfg, it, base){
+  const b = floorH(base);
+  const run = fail => { const ref = core.guruTime(it.srsId, it.stage, base, fail); let last = b;
+    for (let d = 1; d <= 96; d++){
+      const t = b + d * H;
+      if (!core.awake(t)) continue;
+      if (core.guruTime(it.srsId, it.stage, t, fail) > ref) return {last, capped: false};
+      last = t;
+    }
+    return {last, capped: true}; };
+  const ok = run(false);
+  const ko = it.lesson ? ok : run(true);
+  const last = Math.min(ok.last, ko.last);
+  return {last, hours: (last - b) / H, capped: ok.capped && ko.capped, failBinding: ko.last < ok.last};
+}
+// CORE END
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtH = t => new Date(t).toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}).replace(':', 'h');
+const fmtDay = t => { const d = new Date(t), n = new Date();
+  const dd = Math.round((new Date(d.toDateString()) - new Date(n.toDateString())) / 864e5);
+  return dd === 0 ? "aujourd'hui" : dd === 1 ? 'demain' : d.toLocaleDateString('fr-FR', {weekday:'long', day:'numeric'}); };
+const fmtFull = t => fmtDay(t) + ' ' + fmtH(t);
+const dur = ms => { const h = Math.max(0, Math.round(ms / H)); return h >= 24 ? Math.floor(h / 24) + ' j' + (h % 24 ? ' ' + (h % 24) + ' h' : '') : h + ' h'; };
+const TYPE_FR = {radical:'radicaux', kanji:'kanji', vocabulary:'vocab', kana_vocabulary:'vocab kana'};
+
+try { $('token').value = localStorage.getItem('wk_token') || '';
+      $('start').value = localStorage.getItem('wk_start') || 8;
+      $('end').value = localStorage.getItem('wk_end') || 23;
+      $('perday').value = localStorage.getItem('wk_perday') || 15; } catch(e) {}
+
+async function api(path, token){
+  let url = 'https://api.wanikani.com/v2/' + path; const out = [];
+  while (url){
+    const r = await fetch(url, {headers: {Authorization: 'Bearer ' + token, 'Wanikani-Revision': '20170710'}});
+    if (!r.ok) throw new Error(r.status === 401 ? 'Token invalide (401).' : 'Erreur API ' + r.status + ' sur ' + path);
+    const j = await r.json();
+    if (j.object !== 'collection') return j;
+    out.push(...j.data); url = j.pages && j.pages.next_url;
+  }
+  return out;
+}
+
+window.addEventListener('error', e => { $('out').innerHTML = '<div class="card err">Erreur : ' + esc(e.message) + '</div>'; });
+$('f').addEventListener('submit', e => { e.preventDefault(); run(); });
+$('f').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); run(); } });
+$('go').addEventListener('click', () => run());
+// Ouvert depuis le tableau de bord : la clé et les heures y sont déjà enregistrées, on charge tout de suite.
+if ($('token').value) run();
+
+async function run(){
+  const token = $('token').value.trim(), start = +$('start').value, end = +$('end').value, perDay = Math.max(1, +$('perday').value || 15);
+  if (!token){ $('out').innerHTML = '<div class="card err">Colle d\'abord ton token API v2.</div>'; return; }  try { localStorage.setItem('wk_token', token); localStorage.setItem('wk_start', start); localStorage.setItem('wk_end', end); localStorage.setItem('wk_perday', perDay); } catch(e) {}
+  $('out').innerHTML = '<div class="card muted">Chargement…</div>';
+  try { render(await load(token), start, end, perDay); }
+  catch(err){ $('out').innerHTML = '<div class="card err">' + esc(err.message) +
+    '</div><div class="card small muted">« Failed to fetch » : si tu es dans l\'aperçu de Claude, télécharge le fichier et ouvre-le dans Chrome ou Firefox. Si ça bloque encore, ouvre un terminal dans son dossier, lance <code>python -m http.server 8000</code>, puis va sur http://localhost:8000/wanikani-planner.html.</div>'; }
+}
+
+async function load(token){
+  const now = Date.now();
+  const user = await api('user', token);
+  const L = user.data.level;
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
+  const [srsList, subjects, curAsg, upcoming, lessonsAvail, recent, progressions] = await Promise.all([
+    api('spaced_repetition_systems', token),
+    api('subjects?levels=' + L, token),
+    api('assignments?levels=' + L, token),
+    api('assignments?hidden=false&available_before=' + new Date(now + 48 * H).toISOString(), token),
+    api('assignments?immediately_available_for_lessons=true', token),
+    api('assignments?updated_after=' + midnight.toISOString(), token),
+    api('level_progressions', token)
+  ]);
+  const doneToday = recent.filter(a => a.data.started_at && Date.parse(a.data.started_at) >= midnight.getTime()).length;
+  const prog = progressions.filter(p => p.data.level === L && !p.data.abandoned_at).pop();
+  const levelStart = prog ? Date.parse(prog.data.started_at || prog.data.unlocked_at) : null;
+  return {now, user, L, srsList, subjects, curAsg, upcoming, lessonsAvail, doneToday, levelStart};
+}
+
+function render(D, start, end, perDay){
+  const srs = {};
+  for (const s of D.srsList){
+    const intervals = [];
+    for (const st of s.data.stages) intervals[st.position] = st.interval == null ? 0 : st.interval * (UNIT[st.interval_unit] || 1000);
+    srs[s.id] = {passing: s.data.passing_stage_position, intervals};
+  }
+  const curSids = new Set(D.subjects.map(s => s.id));
+  const otherLessons = {radical: 0, kanji: 0};
+  for (const a of D.lessonsAvail) if (!curSids.has(a.data.subject_id) && a.data.subject_type in otherLessons) otherLessons[a.data.subject_type]++;
+  const cfg = {start, end, now: D.now, srs, perDay, doneToday: D.doneToday, otherLessons};
+  const core = makeCore(cfg);
+
+  const asgBySubject = {}; for (const a of D.curAsg) asgBySubject[a.data.subject_id] = a;
+  const subjById = {}; for (const s of D.subjects) subjById[s.id] = s;
+  const items = [];
+  for (const s of D.subjects){
+    if (s.data.hidden_at || (s.object !== 'radical' && s.object !== 'kanji')) continue;
+    const a = asgBySubject[s.id], ad = a && a.data;
+    const avail = ad && ad.started_at && ad.available_at ? Date.parse(ad.available_at)
+                : ad && !ad.started_at && ad.unlocked_at ? Date.parse(ad.unlocked_at) : null;
+    items.push({sid: s.id, type: s.object, srsId: s.data.spaced_repetition_system_id,
+      stage: ad ? ad.srs_stage : 0, passedAt: ad && ad.passed_at ? Date.parse(ad.passed_at) : null,
+      avail, lesson: !!(ad && !ad.started_at && ad.unlocked_at),
+      components: s.data.component_subject_ids || [],
+      name: s.data.characters || null, meaning: (s.data.meanings.find(m => m.primary) || s.data.meanings[0] || {}).meaning || s.data.slug});
+  }
+
+  const LU = projectLevelUp(core, cfg, items);
+  const crit = items.filter(i => i.passedAt == null && !i.lesson && i.avail != null && i.avail < D.now + 48 * H);
+  for (const it of crit){
+    it.base = core.nextDoable(Math.max(D.now, it.avail));
+    it.sl = slack(core, cfg, it, it.base);
+    it.failNext = it.lesson ? null : core.nextAfterFail(it.srsId, it.stage, it.base);
+    it.next = core.nextAfter(it.srsId, it.stage, it.base);
+    it.slot = it.avail <= D.now ? floorH(D.now) : floorH(it.avail);
+  }
+
+  // Créneaux : toutes les reviews des 48 h + les leçons R/K dispo maintenant
+  const slots = new Map();
+  const slotOf = t => { const k = t <= D.now ? floorH(D.now) : floorH(t);
+    if (!slots.has(k)) slots.set(k, {t: k, counts: {}, crit: [], lessons: {}}); return slots.get(k); };
+  const critSids = new Set(crit.map(c => c.sid));
+  for (const a of D.upcoming){
+    if (!a.data.available_at || !a.data.started_at) continue;
+    const s = slotOf(Date.parse(a.data.available_at));
+    if (critSids.has(a.data.subject_id)) continue;
+    s.counts[a.data.subject_type] = (s.counts[a.data.subject_type] || 0) + 1;
+  }
+  for (const it of crit){ const s = slotOf(it.avail); if (it.lesson) (s.lessons[it.type] = (s.lessons[it.type] || 0) + 1); s.crit.push(it); }
+
+  const badge = hrs => hrs == null ? '<span class="badge b-grey">⚪ Ne bloque pas le level up</span>'
+    : hrs < 1 ? '<span class="badge b-red">🔴 À ne pas rater</span>'
+    : hrs <= 3 ? '<span class="badge b-orange">🟠 Marge courte</span>'
+    : '<span class="badge b-green">🟢 Souple</span>';
+  const chip = it => `<span class="chip ${it.type}">${it.name ? esc(it.name) : '<i>' + esc(it.meaning) + '</i>'}<small>${it.avail == null ? '🔒' : it.lesson ? 'leçon' : 'A' + it.stage}</small></span>`;
+
+  let h = '';
+  if (D.user.data.current_vacation_started_at) h += '<div class="card err">Le mode vacances est actif : les horaires renvoyés par l\'API ne veulent rien dire tant qu\'il est activé.</div>';
+  const pend = items.filter(i => i.type === 'kanji' && i.passedAt == null);
+  h += `<div class="stats">
+    <div class="card stat"><span class="muted small">Niveau</span><b>${D.L}</b></div>
+    <div class="card stat"><span class="muted small">Kanji Guru</span><b>${LU.passed} / ${LU.total}</b><span class="small muted">il en faut ${LU.need}</span></div>
+    <div class="card stat"><span class="muted small">Temps sur ce niveau</span><b>${D.levelStart ? dur(D.now - D.levelStart) : '—'}</b><span class="small muted">${D.levelStart ? 'depuis ' + new Date(D.levelStart).toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'}) : ''}</span></div>
+    <div class="card stat"><span class="muted small">Durée estimée du niveau</span><b>${D.levelStart && LU.time < Infinity ? dur(LU.time - D.levelStart) : '—'}</b><span class="small muted">${LU.time < Infinity ? 'encore ' + dur(LU.time - D.now) : ''}</span></div>
+    <div class="card stat"><span class="muted small">Level up au plus tôt</span><b>${LU.time && LU.time < Infinity ? fmtFull(LU.time) : '—'}</b><span class="small muted">${perDay} nouveaux items/jour, aucune 🔴 ratée</span></div>
+  </div>`;
+
+  // Kanji manquants
+  const missing = Math.max(0, LU.need - LU.passed);
+  const todo = items.filter(i => i.type === 'kanji' && i.passedAt == null)
+    .sort((a, b) => LU.perKanji[a.sid] - LU.perKanji[b.sid]);
+  h += `<details class="card"><summary style="color:var(--ink);font-weight:600;font-size:16px">Kanji qui te manquent : ${missing} <span class="muted small" style="font-weight:400">(${todo.length} pas encore Guru)</span></summary>`;
+  if (!missing) h += '<div style="margin-top:8px">Tu as déjà assez de kanji Guru : le level up devrait être imminent.</div>';
+  else {
+    const stageName = it => it.avail == null ? 'verrouillé' : it.lesson ? 'leçon dispo' : 'Apprentice ' + it.stage;
+    const lessonTxt = it => LU.lessonAt[it.sid] == null ? 'leçon : au-delà de 90 jours'
+      : 'leçon prévue ' + (LU.lessonAt[it.sid] <= D.now + 60000 ? "<b>aujourd'hui</b>" : fmtDay(LU.lessonAt[it.sid]));
+    const nextTxt = it => it.avail == null ? 'débloqué vers ' + fmtFull(LU.unlockAt[it.sid] || D.now) + ' · ' + lessonTxt(it)
+      : it.lesson ? lessonTxt(it)
+      : it.avail <= D.now ? '<b>maintenant</b>' : fmtFull(it.avail) + (core.awake(it.avail) ? '' : ' 😴');
+    h += `<div style="margin-top:8px"><table><tr><th>Kanji</th><th>Stade</th><th>Prochaine review</th><th>Guru prévu</th><th></th></tr>${
+      todo.map((it, i) => `<tr><td>${chip(it)} <span class="small muted">${esc(it.meaning)}</span></td><td>${stageName(it)}</td><td>${nextTxt(it)}</td><td>${LU.perKanji[it.sid] < Infinity ? fmtFull(LU.perKanji[it.sid]) : '—'}</td><td>${
+        i < missing ? '<span class="badge b-red">compte</span>' : '<span class="badge b-orange">secours</span>'}</td></tr>`).join('')
+    }</table><div class="small muted" style="margin-top:6px">« compte » : les ${missing} kanji qui devraient passer Guru en premier, ce sont eux qui fixent la date de level up. « secours » : pas indispensables si tout va bien, mais chacun peut remplacer un kanji raté, donc ils restent prioritaires dans le planning. Guru prévu : sans erreur, avec ${perDay} nouveaux items par jour (radicaux, puis kanji, puis vocab), et en faisant chaque review dès qu'elle est dispo pendant tes heures d'éveil.</div></div>`;
+  }
+  h += '</details>';
+
+  // Plan des leçons (hors planning des reviews)
+  const byDay = new Map();
+  for (const it of items) if (LU.lessonAt[it.sid] != null){
+    const k = new Date(LU.lessonAt[it.sid]).toDateString();
+    if (!byDay.has(k)) byDay.set(k, {t: LU.lessonAt[it.sid], radical: [], kanji: []});
+    byDay.get(k)[it.type].push(it);
+  }
+  const vocLessons = D.lessonsAvail.filter(a => /vocab/.test(a.data.subject_type)).length;
+  const oth = cfg.otherLessons.radical + cfg.otherLessons.kanji;
+  h += `<h2>Plan des leçons</h2><div class="card">
+    <div class="small muted">${perDay} nouveaux items par jour, dans cet ordre : radicaux, puis kanji, puis vocab. Déjà fait aujourd'hui : ${D.doneToday}.${oth ? ` ${oth} radicaux/kanji d'anciens niveaux passent avant ceux du niveau en cours.` : ''}</div>`;
+  if (!byDay.size) h += '<div style="margin-top:6px">Toutes les leçons de radicaux et kanji du niveau sont faites.</div>';
+  for (const d of [...byDay.values()].sort((a, b) => a.t - b.t)){
+    const isToday = new Date(d.t).toDateString() === new Date(D.now).toDateString();
+    h += `<div style="margin-top:6px"><b>${isToday ? "Aujourd'hui" : fmtDay(d.t)}</b> : ${
+      [d.radical.length && d.radical.length + ' radical' + (d.radical.length > 1 ? 'aux' : ''), d.kanji.length && d.kanji.length + ' kanji'].filter(Boolean).join(' puis ')}
+      <span class="items">${[...d.radical, ...d.kanji].map(chip).join('')}</span></div>`;
+  }
+  // Suivi du vocab : est-ce que le rythme de leçons suit le rythme de level up ?
+  {
+    const startedSids = new Set(D.curAsg.filter(a => a.data.unlocked_at).map(a => a.data.subject_id));
+    const curLocked = D.subjects.filter(x => !x.data.hidden_at && !startedSids.has(x.id));
+    const curLockedVoc = curLocked.filter(x => /vocab/.test(x.object)).length;
+    const toDo = D.lessonsAvail.length + curLocked.length;
+    h += `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line)"><b>Suivi du vocab</b>
+      <div class="small" style="margin-top:4px">Leçons de vocab en attente (tous niveaux) : <b>${vocLessons}</b><br>
+      Items de ce niveau pas encore débloqués : <b>${curLocked.length}</b>${curLockedVoc ? ` (dont ${curLockedVoc} vocab)` : ''}<br>
+      Total de leçons à faire pour finir ce niveau : <b>${toDo}</b></div>`;
+    if (LU.time && LU.time < Infinity){
+      const until = lessonSlots(core, cfg).filter(x => x.t < LU.time);
+      const capacity = until.reduce((n, x) => n + x.cap, 0);
+      const leftover = toDo - capacity;
+      if (leftover > 0){
+        const need = until.length ? Math.ceil((toDo + (cfg.doneToday || 0)) / until.length) : toDo;
+        h += `<div class="small" style="margin-top:6px"><span class="badge b-orange">Retard</span>D'ici le level up (${fmtFull(LU.time)}), tu peux faire ${capacity} leçons à ${perDay}/jour. Il t'en restera environ <b>${leftover}</b>, surtout du vocab.<br>
+          Pour tout finir à temps : <b>${need} leçons par jour</b>${until.length ? ` sur ${until.length} jour${until.length > 1 ? 's' : ''}` : ''}.</div>`;
+      } else h += `<div class="small" style="margin-top:6px"><span class="badge b-green">À jour</span>Avec ${perDay} leçons par jour, tu auras tout fini avant le level up (${fmtFull(LU.time)}).</div>`;
+    }
+    h += `<div class="small muted" style="margin-top:4px">Si le nombre de leçons de vocab en attente grossit à chaque niveau, ton rythme de leçons est trop lent par rapport à tes level up.</div></div>`;
+  }
+  h += `<div class="small muted" style="margin-top:6px">Les leçons ne sont pas dans le planning ci-dessous : il ne montre que les reviews.</div></div>`;
+
+  h += `<h2>Planning des 48 prochaines heures</h2>
+  <div class="card legend">
+    <span><span class="badge b-red">🔴 À ne pas rater</span>à faire dans l'heure, sinon tu perds du temps (réussite) ou tu ne pourras pas rattraper une erreur dans la journée</span>
+    <span><span class="badge b-orange">🟠 Marge courte</span>tu peux la décaler de 3 h maximum</span>
+    <span><span class="badge b-green">🟢 Souple</span>plus de 3 h de marge</span>
+    <span><span class="badge b-grey">⚪ Ne bloque pas le level up</span>vocab ou autres niveaux : à faire quand tu veux</span>
+    <span><span class="badge b-grey">😴 pendant ta nuit</span>à faire à ton réveil</span>
+    <span>⏳ une session précédente est encore dans sa fenêtre : la couleur passe au 🔴 à sa dernière heure</span>
+    <span><span class="total" style="display:inline-block;padding:2px 8px;min-width:0"><b style="display:inline;font-size:14px">87</b> <span class="plus" style="display:inline">+12</span></span> reviews en attente si tu n'en fais aucune d'ici là, dont les +12 qui arrivent à cette heure</span>
+  </div>`;
+  // Fenêtres : une session de radicaux/kanji reste "à faire" de son heure jusqu'à sa limite
+  const windows = [];
+  for (const sl of slots.values()){
+    if (!sl.crit.length || sl.crit.every(c => c.sl.capped)) continue;
+    const last = Math.min(...sl.crit.map(c => c.sl.last));
+    if (last > sl.t){ windows.push({start: sl.t, last});
+      if (!slots.has(last)) slots.set(last, {t: last, counts: {}, crit: [], lessons: {}, virtual: true}); }
+  }
+  const sorted = [...slots.values()].sort((a, b) => a.t - b.t);
+  if (!sorted.length) h += '<div class="card muted">Aucune review dans les 48 h.</div>';
+  let cumul = 0; const cards = [];
+  const when = t => (core.awake(t) ? '' : '😴 ') + fmtFull(t);
+  // Explication concrète de l'heure limite, sur l'item qui la fixe
+  function why(c){
+    const tOk = c.sl.last, tLate = core.nextDoable(tOk + H);
+    const sys = srs[c.srsId], name = c.name || c.meaning;
+    const late = `à ${fmtH(tLate)}${new Date(tLate).toDateString() !== new Date(tOk).toDateString() ? ' ' + fmtDay(tLate) : ''}`;
+    if (c.sl.failBinding){
+      const fOk = core.nextAfterFail(c.srsId, c.stage, tOk), fLate = core.nextAfterFail(c.srsId, c.stage, tLate);
+      const lost = core.guruTime(c.srsId, c.stage, tLate, true) - core.guruTime(c.srsId, c.stage, tOk, true);
+      return `<b>Pourquoi ?</b> Si tu rates ${esc(name)} à ${fmtH(tOk)}, la re-review revient à ${when(fOk)} : tu peux encore la refaire dans ta journée. `
+        + `Ratée ${late}, elle reviendrait à ${when(fLate)}${core.awake(fLate) ? '' : ', donc reportée à ton réveil (' + fmtFull(core.nextDoable(fLate)) + ')'}`
+        + `${lost > 0 ? ' : ' + dur(lost) + ' de perdues avant le Guru.' : '.'}`;
+    }
+    if (c.stage + 1 >= sys.passing)
+      return `<b>Pourquoi ?</b> ${esc(name)} passe Guru dès que tu réponds juste à cette review : chaque heure de retard repousse le Guru d'autant.`;
+    const nOk = core.nextAfter(c.srsId, c.stage, tOk), nLate = core.nextAfter(c.srsId, c.stage, tLate);
+    const lost = core.guruTime(c.srsId, c.stage, tLate, false) - core.guruTime(c.srsId, c.stage, tOk, false);
+    return `<b>Pourquoi ?</b> Faite à ${fmtH(tOk)} et juste, la prochaine review de ${esc(name)} tombe à ${when(nOk)}. `
+      + `Faite ${late}, elle tomberait à ${when(nLate)}${core.awake(nLate) ? '' : ', donc reportée à ton réveil (' + fmtFull(core.nextDoable(nLate)) + ')'}`
+      + `${lost > 0 ? ' : le Guru recule de ' + dur(lost) + '.' : '.'}`;
+  }
+  for (const s of sorted){
+    const nRev = Object.values(s.counts).reduce((a, b) => a + b, 0) + s.crit.filter(c => !c.lesson).length;
+    cumul += nRev;
+    const isNow = s.t === floorH(D.now);
+    const awakeSlot = core.awake(s.t) || isNow;
+    const minSl = s.crit.length ? Math.min(...s.crit.map(c => c.sl.hours)) : null;
+    const deadline = s.crit.length ? Math.min(...s.crit.map(c => c.sl.last)) + H - 60000 : null;
+    const failBind = s.crit.length ? s.crit.reduce((a, c) => c.sl.last < a.sl.last ? c : a).sl.failBinding : false;
+    const capped = s.crit.length && s.crit.every(c => c.sl.capped);
+    const carried = windows.filter(w => w.start < s.t && s.t <= w.last).map(w => ({...w, rem: (w.last - s.t) / H}));
+    const minCarry = carried.length ? Math.min(...carried.map(w => w.rem)) : null;
+    const own = s.crit.length && !capped ? minSl : null;
+    const slotLevel = own == null ? minCarry : minCarry == null ? own : Math.min(own, minCarry);
+    const startTxt = isNow ? 'maintenant' : fmtH(s.t);
+    const endTxt = new Date(deadline).toDateString() === new Date(s.t).toDateString() || isNow ? fmtH(deadline) : fmtFull(deadline);
+    const plural = (k, v) => v > 1 ? (TYPE_FR[k] || k) : ({radical: 'radical', kanji: 'kanji', vocabulary: 'vocab', kana_vocabulary: 'vocab kana'}[k] || k);
+    const counts = Object.entries(s.counts).map(([k, v]) => `<span class="muted">${v} ${plural(k, v)}</span>`).join('')
+      + ((s.counts.radical || s.counts.kanji) ? '<span class="muted">(déjà Guru ou autres niveaux : non prioritaires)</span>' : '');
+    const nR = s.crit.filter(c => c.type === 'radical').length, nK = s.crit.filter(c => c.type === 'kanji').length;
+    cards.push({t: s.t, html: `<div class="card slot ${awakeSlot ? '' : 'night'}">
+      <div class="when">${isNow ? 'Maintenant' : fmtH(s.t)}<span>${isNow ? 'en attente' : fmtDay(s.t)}</span></div>
+      <div>
+        ${badge(slotLevel)}${!awakeSlot ? '<span class="badge b-grey">😴 pendant ta nuit</span>' : ''}
+        ${s.crit.length ? `<b>${[nR && nR + ' radical' + (nR > 1 ? 'aux' : ''), nK && nK + ' kanji'].filter(Boolean).join(' + ')}</b>` : ''}
+        <div class="counts small">${counts}</div>
+        ${carried.map(w => `<div class="small" style="margin-top:4px">⏳ <b>${w.start === floorH(D.now) ? 'Session en attente' : 'Session de ' + fmtH(w.start)}</b> pas encore faite ? ${w.rem < 1 ? '<b>Dernière heure</b> : à faire avant ' + fmtH(w.last + H - 60000) + '.' : 'À faire avant <b>' + fmtH(w.last + H - 60000) + '</b>.'}</div>`).join('')}        ${s.crit.length ? `<div class="small" style="margin-top:4px">${
+            capped ? `Tu as plusieurs jours de marge.`
+            : `À faire entre <b>${startTxt} et ${endTxt}</b>${failBind ? ' : plus tard, si tu la rates, la re-review ne tomberait plus dans ta journée.' : ' : plus tard, le passage Guru recule.'}`}
+            ${!awakeSlot ? ` Elle tombe pendant ta nuit, donc à faire à ton réveil (${fmtH(core.nextDoable(s.t))}).` : ''}</div>
+          ${capped ? '' : `<div class="small muted" style="margin-top:4px">${why(s.crit.reduce((a, c) => c.sl.last < a.sl.last ? c : a))}</div>`}
+          <details class="small" style="margin-top:4px"><summary>Détail des items</summary><table><tr><th>Item</th><th>Si fait à ${fmtH(s.crit[0].base)} et juste →</th><th>Si ratée →</th><th>Marge</th></tr>${
+            s.crit.sort((a, b) => a.sl.hours - b.sl.hours).map(c => `<tr><td>${chip(c)}</td><td>${c.stage + 1 >= srs[c.srsId].passing ? '<b>Guru ✔</b>' : fmtFull(c.next) + (core.awake(c.next) ? '' : ' 😴')}</td><td>${c.failNext ? fmtFull(c.failNext) + (core.awake(c.failNext) ? '' : ' 😴') : '—'}</td><td>${c.sl.capped ? 'plusieurs jours' : c.sl.hours < 1 ? 'aucune' : c.sl.hours + ' h'}</td></tr>`).join('')
+          }</table></details>` : ''}
+      </div>
+      <div class="total" title="Reviews en attente à cette heure si tu n'en fais aucune d'ici là"><b>${cumul}</b><span>au total</span>${nRev ? `<span class="plus">+${nRev}</span>` : ''}</div></div>`});
+  }
+  // Regroupe les créneaux d'une même fenêtre dans un cadre qui les englobe
+  const merged = [];
+  for (const w of [...windows].sort((a, b) => a.start - b.start)){
+    const m = merged[merged.length - 1];
+    if (m && w.start <= m.last){ m.last = Math.max(m.last, w.last); m.ws.push(w); }
+    else merged.push({start: w.start, last: w.last, ws: [w]});
+  }
+  const sessName = t => t === floorH(D.now) ? 'Session en attente' : 'Session de ' + fmtH(t);
+  let open = null;
+  for (const c of cards){
+    const m = merged.find(m => m.start <= c.t && c.t <= m.last);
+    if (open && m !== open){ h += '</div>'; open = null; }
+    if (m && !open){ open = m;
+      h += `<div class="win"><div class="win-head">⏳ ${m.ws.map(w => `${sessName(w.start)} : à faire avant ${fmtH(w.last + H - 60000)}`).join(' · ')}</div>`; }
+    h += c.html;
+  }
+  if (open) h += '</div>';
+  h += `<div class="small muted">Actualisé à ${fmtH(D.now)}. Heures d'éveil : ${start}h → ${end}h. A1 à A4 = Apprentice 1 à 4.</div>`;
+  $('out').innerHTML = h;
+}
+</script>
+</body>
+</html>

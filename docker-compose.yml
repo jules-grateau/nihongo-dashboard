@@ -1,0 +1,19 @@
+# Exemple pour tester en local. Sur le VPS, ajoute plutôt le service au compose existant (voir README).
+services:
+  nihongo-dashboard:
+    build: .
+    image: nihongo-dashboard:latest
+    restart: unless-stopped
+    environment:
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?définis GOOGLE_CLIENT_ID dans le fichier .env}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      KANJI_KEIKO_USERS_DIR: /kanji-keiko/users
+      KANJI_KEIKO_URL: ${KANJI_KEIKO_URL:-}
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - dashboard-data:/data
+      - ../kanji-keiko-server/data:/kanji-keiko:ro   # progression kanji-keiko, en lecture seule
+volumes:
+  dashboard-data:

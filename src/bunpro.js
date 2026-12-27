@@ -1,0 +1,61 @@
+// Relais vers l'API « frontend » de Bunpro (api.bunpro.jp), qui refuse les appels venant d'une autre page (pas de CORS).
+// Cette API n'est pas officielle : routes documentées par la communauté (github.com/cbullard-dev/bunpro-community-api).
+// - Authentification : « Authorization: Token token=<frontend_api_token> » (cookie du site, expire ~ toutes les 2 semaines).
+// - Limite : des rafales renvoient 429 ; une requête par seconde, l'une après l'autre, passe.
+const BASE = "https://api.bunpro.jp/api/frontend/";
+const ROUTES = {                      // nom renvoyé au navigateur → route Bunpro
+  due: "user/due",                    // { total_due_grammar, total_due_vocab, … }
+  hourly: "user_stats/forecast_hourly",
+  daily: "user_stats/forecast_daily",
+  decks: "decks/my_decks",            // learn_queue_decks + réglages (objectif du jour) dans included
+};
+const GAP_MS = 1000;
+const CACHE_MS = 2 * 60e3;
+
+const cache = new Map();              // userId → { at, token, data }
+const inflight = new Map();           // userId → Promise, pour ne pas lancer deux séries en même temps
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+class BunproError extends Error {
+  constructor(code, message) { super(message); this.code = code; }
+}
+
+async function get(route, token) {
+  const res = await fetch(BASE + route, {
+    headers: { Authorization: "Token token=" + token, Accept: "application/json" },
+    signal: AbortSignal.timeout(15e3),
+  });
+  if (res.status === 401 || res.status === 403) throw new BunproError("token", "jeton Bunpro refusé ou expiré");
+  if (res.status === 429) throw new BunproError("rate", "Bunpro demande de ralentir (429)");
+  if (!res.ok) return { _error: res.status };
+  return res.json();
+}
+
+async function fetchAll(token) {
+  const data = {};
+  let first = true;
+  for (const [name, route] of Object.entries(ROUTES)) {
+    if (!first) await sleep(GAP_MS);
+    first = false;
+    try { data[name] = await get(route, token); }
+    catch (e) {
+      if (e instanceof BunproError) throw e;
+      data[name] = { _error: "réseau" };
+    }
+  }
+  return data;
+}
+
+// Renvoie { at, data } ; `force` ignore le cache.
+async function load(userId, token, force) {
+  const c = cache.get(userId);
+  if (!force && c && c.token === token && Date.now() - c.at < CACHE_MS) return c;
+  if (inflight.has(userId)) return inflight.get(userId);
+  const p = fetchAll(token)
+    .then(data => { const entry = { at: Date.now(), token, data }; cache.set(userId, entry); return entry; })
+    .finally(() => inflight.delete(userId));
+  inflight.set(userId, p);
+  return p;
+}
+
+module.exports = { load, BunproError };

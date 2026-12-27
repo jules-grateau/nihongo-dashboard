@@ -1,0 +1,9 @@
+{
+  "name": "nihongo-dashboard",
+  "private": true,
+  "description": "Tableau de bord d'apprentissage du japonais : WaniKani, Bunpro, KanjiKeiko, lecture",
+  "engines": { "node": ">=22.9" },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.js"
+  }
+}

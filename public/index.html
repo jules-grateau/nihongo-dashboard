@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>日本語 · tableau de bord</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<section id="login" hidden>
+  <div class="login-box">
+    <h1>日本語 <small>tableau de bord</small></h1>
+    <p class="muted">WaniKani, Bunpro, KanjiKeiko et lecture au même endroit. Connecte-toi avec le même compte Google que KanjiKeiko.</p>
+    <div id="gsi"></div>
+    <p id="login-msg" class="small"></p>
+  </div>
+</section>
+
+<main id="app" hidden>
+  <header>
+    <div>
+      <h1>日本語 <small>tableau de bord</small></h1>
+      <div class="muted small"><span id="today"></span> · <span id="updated"></span></div>
+    </div>
+    <div class="actions">
+      <button class="ghost" id="refresh" title="Actualiser">↻ Actualiser</button>
+      <button class="ghost" id="open-settings" title="Réglages">⚙ <span id="who"></span></button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card wide s-wk">
+      <h2><span class="dot"></span>WaniKani</h2>
+      <div id="wk-body"></div>
+    </section>
+    <section class="card s-bp">
+      <h2><span class="dot"></span>Bunpro</h2>
+      <div id="bp-body"></div>
+    </section>
+    <section class="card s-kk">
+      <h2><span class="dot"></span>KanjiKeiko <small>漢字稽古</small></h2>
+      <div id="kk-body"></div>
+    </section>
+    <section class="card wide s-rd">
+      <h2><span class="dot"></span>Lecture <small>多読</small></h2>
+      <div id="rd-body"></div>
+    </section>
+  </div>
+</main>
+
+<dialog id="settings">
+  <form id="settings-form">
+    <h2>Réglages</h2>
+    <div class="row">
+      <label>Réveil<input id="set-wake" type="number" min="0" max="23" required></label>
+      <label>Coucher<input id="set-bed" type="number" min="0" max="23" required></label>
+      <label>Leçons WaniKani / jour<input id="set-perday" type="number" min="1" max="200" required></label>
+    </div>
+    <p class="small muted">Les heures servent à compter les reviews qui arrivent avant le coucher, et au planning WaniKani.</p>
+
+    <label>Clé API WaniKani (v2)
+      <input id="set-wk" type="password" autocomplete="off" placeholder="wanikani.com → Settings → API Tokens">
+    </label>
+    <p class="small muted" id="set-wk-note"></p>
+
+    <label>Jeton Bunpro
+      <input id="set-bp" type="password" autocomplete="off">
+    </label>
+    <details class="small">
+      <summary>Comment récupérer le jeton Bunpro ?</summary>
+      <p>Bunpro n'a plus d'API officielle : on passe par celle de son site, avec le jeton de ta session.</p>
+      <ol>
+        <li>Connecte-toi sur bunpro.jp dans ton navigateur.</li>
+        <li>Ouvre les outils de développement (F12) → onglet <i>Application</i> (Chrome) ou <i>Stockage</i> (Firefox) → <i>Cookies</i> → <code>https://bunpro.jp</code>.</li>
+        <li>Copie la valeur du cookie <code>frontend_api_token</code> et colle-la ici.</li>
+      </ol>
+      <p>Il expire environ toutes les deux semaines : la carte Bunpro te le dira, il suffira de le recopier.</p>
+    </details>
+    <p id="set-msg" class="err small"></p>
+    <div class="row end">
+      <button type="button" class="ghost" id="logout">Se déconnecter</button>
+      <button type="button" class="ghost" id="set-bp-clear">Oublier le jeton Bunpro</button>
+      <span class="grow"></span>
+      <button type="button" class="ghost" id="set-cancel">Annuler</button>
+      <button type="submit">Enregistrer</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="js/wanikani-core.js"></script>
+<script src="js/util.js"></script>
+<script src="js/wanikani.js"></script>
+<script src="js/bunpro.js"></script>
+<script src="js/kanjikeiko.js"></script>
+<script src="js/tadoku.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

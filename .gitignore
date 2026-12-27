@@ -1,0 +1,10 @@
+# Secrets et configuration locale (voir .env.example)
+.env
+.env.*
+!.env.example
+
+# Données des utilisateurs (jetons, jours de lecture) et clé de signature des sessions
+/data/
+
+node_modules/
+.claude/settings.local.json
